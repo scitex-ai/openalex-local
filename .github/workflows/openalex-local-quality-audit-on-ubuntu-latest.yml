@@ -34,9 +34,6 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Fetch main ref for baseline
-        run: git fetch origin main:main
-
       - name: Install package + audit tooling
         run: |
           python -m pip install --upgrade pip
