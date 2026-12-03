@@ -350,6 +350,7 @@ Updated monthly from their [snapshot](https://docs.openalex.org/download-all-dat
 ```bash
 pip install openalex-local              # core
 pip install openalex-local[mcp]         # + MCP server
+pip install openalex-local[download]    # + aws CLI for snapshot downloads
 ```
 
 ## 4 Interfaces

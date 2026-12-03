@@ -58,7 +58,7 @@ else
     echo "    Install options:"
     echo ""
     echo "    Option 1 - pip (recommended):"
-    echo "      pip install awscli"
+    echo "      pip install \"openalex-local[download]\"   (provides the aws CLI)"
     echo ""
     echo "    Option 2 - conda:"
     echo "      conda install -c conda-forge awscli"
