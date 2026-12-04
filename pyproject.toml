@@ -24,7 +24,11 @@ classifiers = [
 keywords = ["openalex", "academic", "research", "abstracts", "semantic-search"]
 dependencies = [
     "click>=8.0",
-    "awscli>=1.0",
+    # NOT awscli: it is the `aws` command used only by the snapshot download
+    # scripts (scripts/database/*), never imported. As an unbounded base
+    # dependency it let resolvers pick awscli 1.11.18, which drags botocore
+    # down to 1.4.75 and breaks any boto3 in the same environment. It lives
+    # in the `download` extra with a modern floor.
     # The corpus lives in the fleet store. scitex-dev is a HARD dependency, not
     # an extra: host_store() is the only thing that resolves where that is, so
     # a bare install without it has no database at all rather than a degraded
@@ -51,6 +55,11 @@ dev = [
 mcp = [
     "fastmcp>=2.0.0",
 ]
+download = [
+    # The `aws` CLI for `aws s3 sync` of the OpenAlex snapshot. Floor keeps
+    # resolvers off ancient releases that pin an incompatible botocore.
+    "awscli>=1.40",
+]
 server = [
     # fastapi pulls starlette; the starlette bound must stay explicit.
     # An unbounded "fastapi>=0.100" let a shared env resolve to
@@ -69,7 +78,10 @@ docs = [
     "sphinx-autodoc-typehints>=1.25",
 ]
 all = [
-    "openalex-local[server,mcp,dev,docs]",
+    # Every public extra is a subset of `all` (PS-221), download included:
+    # `[all]` is the documented "everything" install. Consumers that must
+    # not pull awscli (e.g. the hub image) install the base or [server].
+    "openalex-local[server,mcp,dev,docs,download]",
 ]
 
 [project.scripts]
