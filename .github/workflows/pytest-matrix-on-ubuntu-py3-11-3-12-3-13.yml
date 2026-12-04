@@ -13,11 +13,7 @@ jobs:
   test:
     name: pytest-matrix-on-ubuntu-py${{ matrix.python-version }}
     runs-on: ubuntu-latest
-    # Per-job HOME so scitex runtime state (~/.scitex/openalex-local/...)
-    # and the codecov uploader write into the isolated workspace instead
-    # of the shared runner home — keeps matrix legs from colliding.
     env:
-      HOME: ${{ github.workspace }}
       # The corpus is PostgreSQL now, so CI needs one. This is the single
       # place a literal DSN is legitimate: it addresses the throwaway service
       # container below, is CI configuration rather than package code, and
@@ -45,6 +41,16 @@ jobs:
       matrix:
         python-version: ["3.11", "3.12", "3.13"]
     steps:
+      # Per-job HOME so scitex runtime state (~/.scitex/<pkg>/runtime/...)
+      # stays out of the shared runner home. It must NOT be the checkout:
+      # with HOME == github.workspace, ~/.scitex/logging/runtime/ landed
+      # inside the repository and the in-suite audit gate
+      # (tests/develop/test_audit.py) failed PS-234 on state the tests
+      # themselves wrote. RUNNER_TEMP is per-job and outside the checkout.
+      - name: Isolate HOME outside the checkout
+        run: |
+          mkdir -p "$RUNNER_TEMP/home"
+          echo "HOME=$RUNNER_TEMP/home" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5
