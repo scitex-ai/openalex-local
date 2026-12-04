@@ -1,7 +1,7 @@
 ---
 description: |
   [TOPIC] Installation
-  [DETAILS] pip install openalex-local. Pulls click + awscli (for snapshot download). Optional [server], [mcp] extras.
+  [DETAILS] pip install openalex-local. Pulls click only. Optional [server], [mcp], [download] (awscli for snapshot download) extras.
 tags: [openalex-local-installation]
 ---
 
@@ -13,8 +13,9 @@ tags: [openalex-local-installation]
 pip install openalex-local
 ```
 
-Pulls `click>=8.0` and `awscli>=1.0` (for downloading the OpenAlex
-snapshot from S3). The 284M-row SQLite database is fetched separately.
+Pulls `click>=8.0`. Downloading the OpenAlex snapshot from S3 needs the
+`aws` CLI: `pip install 'openalex-local[download]'`. The 284M-row SQLite
+database is fetched separately.
 
 ## Optional extras
 
@@ -24,6 +25,7 @@ snapshot from S3). The 284M-row SQLite database is fetched separately.
 | `mcp` | MCP server (`openalex-local mcp start`) |
 | `dev` | Test + lint tooling |
 | `docs` | Sphinx + RTD theme |
+| `download` | `aws` CLI (awscli) for the S3 snapshot download |
 | `all` | Everything above |
 
 ```bash

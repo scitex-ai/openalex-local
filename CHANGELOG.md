@@ -7,6 +7,20 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.10]
+
+Maintenance release on the 0.7.x line (SQLite corpus); 0.8.x is the
+PostgreSQL line on develop.
+
+- `awscli` is no longer a base dependency. It moved to the new
+  `download` extra (`pip install openalex-local[download]`) with a floor
+  of `>=1.40`, and `all` includes it. No module imports awscli; only the
+  snapshot download scripts shell out to `aws`. The unbounded base
+  requirement let resolvers install awscli 1.11.18 next to a current
+  boto3, breaking it (botocore 1.4.75).
+- Release pipeline: a maintenance tag no longer opens/merges a
+  develop -> main PR.
+
 ## [0.7.9]
 
 - Back-merge `main` into `develop` (reconcile divergence; keep `develop`'s
