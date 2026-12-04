@@ -78,7 +78,10 @@ docs = [
     "sphinx-autodoc-typehints>=1.25",
 ]
 all = [
-    "openalex-local[server,mcp,dev,docs]",
+    # Every public extra is a subset of `all` (PS-221), download included:
+    # `[all]` is the documented "everything" install. Consumers that must
+    # not pull awscli (e.g. the hub image) install the base or [server].
+    "openalex-local[server,mcp,dev,docs,download]",
 ]
 
 [project.scripts]
