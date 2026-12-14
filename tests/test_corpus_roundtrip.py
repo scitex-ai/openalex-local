@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 # File: tests/test_corpus_roundtrip.py
 """The corpus, end to end, against a real PostgreSQL.
 
@@ -30,13 +29,12 @@ import sys
 from pathlib import Path
 
 import pytest
-
-from conftest import scoped_env  # noqa: E402
+from conftest import scoped_env
 
 _SCRIPTS = Path(__file__).resolve().parents[1] / "scripts" / "database"
 sys.path.insert(0, str(_SCRIPTS))
 
-from _schema import (  # noqa: E402
+from _schema import (
     FTS_INDEX_DDL,
     WORKS_COLUMNS,
     WORKS_DDL,
@@ -57,9 +55,8 @@ def corpus():
     package resolves to it through the same ``host_store`` call it uses in
     production — the resolution path is under test too, not bypassed.
     """
-    from scitex_dev.store.testing import ephemeral_schema, writable_dsn
-
     from openalex_local._core.config import Config
+    from scitex_dev.store.testing import ephemeral_schema, writable_dsn
 
     saved = os.environ.get(STORE_DSN_ENV)
     stack = contextlib.ExitStack()
@@ -337,7 +334,13 @@ class TestPublicApi:
         # Act
         reported = openalex_local.info()
         # Assert
-        assert (reported["backend"], reported["dsn"].split(" (schema")[0]) == ("postgresql", corpus)
+        # The location is shown with any password redacted.
+        from openalex_local._core.target import redact
+
+        assert (reported["backend"], reported["dsn"].split(" (schema")[0]) == (
+            "postgresql",
+            redact(corpus),
+        )
 
 
 class TestBuildMetadata:
