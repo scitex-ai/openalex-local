@@ -109,13 +109,11 @@ where = ["src"]
 openalex_local = ["_skills/**/*.md"]
 
 [tool.scitex_dev.audit]
-# contributor-assistant/github-action reads its PAT from the env var
-# PERSONAL_ACCESS_TOKEN; the repo secret of the same name (set 2026-03-11)
-# is the CLA-gate token. It is the per-action CLA convention (sibling of
-# the central-list CLA_PERSONAL_ACCESS_TOKEN exception), so it is exempt
-# from the OPENALEX_LOCAL_ per-package prefix (PS-168).
+# PS-168: CLA_LEDGER_APP_PRIVATE_KEY is the organization secret of the CLA
+# ledger GitHub App. It is shared with every repository that calls the
+# org CLA workflow, so it carries no per-package prefix.
 ps168_secret_exceptions = [
-    "PERSONAL_ACCESS_TOKEN",
+    "CLA_LEDGER_APP_PRIVATE_KEY",
 ]
 
 [tool.pytest.ini_options]
