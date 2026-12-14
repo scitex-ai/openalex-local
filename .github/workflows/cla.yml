@@ -1,26 +1,25 @@
 name: CLA Assistant
 
-# Org-level reusable-workflow caller (scitex-ai/.github). The reusable derives
-# `path-to-document` from ${{ github.repository }} and pins a reviewed commit
-# of the org's CLA action fork.
+# Org-level reusable-workflow caller (scitex-ai/.github), pinned to a reviewed
+# commit. The signature ledger is written with an installation token of the
+# organization's CLA ledger GitHub App, not a personal access token.
 #
-# SECRET: the callee declares exactly one secret, GH_PERSONAL_ACCESS_TOKEN,
-# and it is mapped explicitly (never `secrets: inherit` -- this job is
-# startable by an outsider via `issue_comment` / `pull_request_target`).
-# The sibling repositories whose CLA check passes (scitex-writer, scitex-hub,
-# scitex-dev) all map `secrets.GH_PERSONAL_ACCESS_TOKEN`. The older
-# `secrets.PERSONAL_ACCESS_TOKEN` (set 2026-03-11) is rejected with
-# "Could not retrieve repository contents. Status: 401", on this repository
-# and on crossref-local alike, so it is not used here.
+# SECRET: only CLA_LEDGER_APP_PRIVATE_KEY (an organization secret shared with
+# this repository) is mapped, explicitly; never `secrets: inherit`, because
+# this job is startable by an outsider via `issue_comment` /
+# `pull_request_target`.
 #
 # `pull_request_target` runs the DEFAULT branch's (main's) copy of this file,
-# so this change takes effect for PR checks once it reaches main.
+# so a change here takes effect for PR checks once it reaches main.
 
 on:
   issue_comment:
     types: [created]
   pull_request_target:
     types: [opened, closed, synchronize]
+  push:
+    branches: [main, develop]
+    tags: ['v*']
 
 permissions:
   actions: write
@@ -30,11 +29,8 @@ permissions:
 
 jobs:
   call:
-    uses: scitex-ai/.github/.github/workflows/cla.yml@main
+    uses: scitex-ai/.github/.github/workflows/cla.yml@cd21d26e375c6fca7f54a21da8330192230eac73
     with:
-      runs_on: '["ubuntu-latest"]'
-      default_branch: main
-      owner_allowlist: "bot*,ywatanabe1989"
-      owner_login: ywatanabe1989
+      ledger_app_id: "6165505"  # SciTeX CLA Ledger GitHub App (non-secret App ID)
     secrets:
-      GH_PERSONAL_ACCESS_TOKEN: ${{ secrets.GH_PERSONAL_ACCESS_TOKEN }}
+      CLA_LEDGER_APP_PRIVATE_KEY: ${{ secrets.CLA_LEDGER_APP_PRIVATE_KEY }}
