@@ -5,7 +5,8 @@ Requirements
 ------------
 
 - Python 3.10+
-- PostgreSQL 13+ (the per-host instance ``scitex_dev.store`` resolves)
+- Nothing else for the default SQLite backend; PostgreSQL 13+ for the
+  ``postgresql`` backend
 - ~300 GB disk space for the full corpus
 
 Install from PyPI
@@ -39,24 +40,24 @@ Install from Source
 Database Setup
 --------------
 
-The database can be set up in several ways:
+Two storage backends: ``sqlite`` (default; one file at
+``~/.scitex/openalex-local/runtime/openalex.db``) and ``postgresql`` (one
+schema, default ``openalex``). Resolution, first match wins: explicit
+value, environment (``OPENALEX_LOCAL_BACKEND``, ``OPENALEX_LOCAL_SQLITE_PATH``,
+``OPENALEX_LOCAL_PG_DSN``, ``OPENALEX_LOCAL_PG_SCHEMA``),
+``./.scitex/openalex-local/config.yaml``,
+``~/.scitex/openalex-local/config.yaml``, default. For ``postgresql``
+without a DSN, ``scitex_dev.store.host_store`` supplies one
+(``SCITEX_STORE_DSN`` moves it).
 
-**Option 1: Environment Variable**
+Build a release beside the served corpus and switch to it:
 
 .. code-block:: bash
 
-   export SCITEX_STORE_DSN=postgresql://user@host:55432/scitex
-
-**Option 2: Default Locations**
-
-The package searches these locations automatically:
-
-1. ``$SCITEX_STORE_DSN`` when set — an explicit override wins outright
-2. otherwise this host's PostgreSQL, over its UNIX socket
-
-There is deliberately no third step. A fallback would let a host
-whose server is down start writing somewhere private, accept every
-write and report success.
+   openalex-local db download /data/openalex/snapshots/2026-10-14
+   openalex-local db build    /data/openalex/snapshots/2026-10-14
+   openalex-local db promote 2026-10-14 --yes
+   openalex-local db rollback --yes   # back to the previous release
 
 **Option 3: Build from Scratch**
 
@@ -121,10 +122,15 @@ Environment Variables
    * - Variable
      - Description
      - Default
-   * - ``SCITEX_STORE_DSN``
-     - Corpus DSN override, read by
-       ``scitex_dev.store.host_store``
-     - This host's PostgreSQL
+   * - ``OPENALEX_LOCAL_BACKEND``
+     - ``sqlite`` or ``postgresql``
+     - ``sqlite``
+   * - ``OPENALEX_LOCAL_SQLITE_PATH``
+     - Served SQLite file
+     - ``~/.scitex/openalex-local/runtime/openalex.db``
+   * - ``OPENALEX_LOCAL_PG_DSN`` / ``OPENALEX_LOCAL_PG_SCHEMA``
+     - PostgreSQL DSN and served schema
+     - ``host_store`` / ``openalex``
    * - ``OPENALEX_LOCAL_MODE``
      - Force mode: ``db`` or ``http``
      - Auto

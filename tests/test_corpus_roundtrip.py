@@ -31,6 +31,8 @@ from pathlib import Path
 
 import pytest
 
+from conftest import scoped_env  # noqa: E402
+
 _SCRIPTS = Path(__file__).resolve().parents[1] / "scripts" / "database"
 sys.path.insert(0, str(_SCRIPTS))
 
@@ -69,6 +71,16 @@ def corpus():
         scoped = stack.enter_context(ephemeral_schema(base, prefix="openalex_test"))
 
         os.environ[STORE_DSN_ENV] = scoped
+        schema = scoped.rsplit("search_path%3D", 1)[1]
+        stack.enter_context(
+            scoped_env(
+                {
+                    "OPENALEX_LOCAL_BACKEND": "postgresql",
+                    "OPENALEX_LOCAL_PG_DSN": scoped,
+                    "OPENALEX_LOCAL_PG_SCHEMA": schema,
+                }
+            )
+        )
         Config.reset()
 
         import psycopg
@@ -325,11 +337,11 @@ class TestPublicApi:
         # Act
         reported = openalex_local.info()
         # Assert
-        assert reported["dsn"] == corpus
+        assert (reported["backend"], reported["dsn"].split(" (schema")[0]) == ("postgresql", corpus)
 
 
-class TestBuildMetadataStore:
-    """Build counters live in a real ``scitex_dev.store.Store``."""
+class TestBuildMetadata:
+    """Build counters live in the corpus's own ``_metadata`` table."""
 
     def test_a_counter_round_trips(self, corpus):
         # Arrange
@@ -363,8 +375,8 @@ class TestBuildMetadataStore:
         # Assert
         assert recorded is None
 
-    def test_info_prefers_the_recorded_counter(self, corpus):
-        """The counter is what makes ``info()`` cheap on a 284M-row corpus."""
+    def test_info_reports_the_recorded_counter(self, corpus):
+        """The counter is what makes ``info()`` cheap on a 460M-row corpus."""
         # Arrange
         _insert_work(corpus)
         import openalex_local
@@ -375,6 +387,7 @@ class TestBuildMetadataStore:
         # Act
         reported = openalex_local.info()
         # Assert
-        assert reported["work_count"] == 284000000
+        assert reported["work_count"] == 284_000_000
+
 
 # EOF

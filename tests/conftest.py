@@ -9,6 +9,7 @@ See: scitex_dev skill leaf 05_development_06_subprocess-coverage.md.
 """
 from __future__ import annotations
 
+import contextlib
 import os
 import sys
 import sysconfig
@@ -87,6 +88,80 @@ def db_available():
 
     Config.reset()
     return corpus_available()
+
+
+#: CI points this at its throwaway service container. Nothing else is read:
+#: in particular NOT ``SCITEX_STORE_DSN``, which on a fleet host names the
+#: shared store, and these tests create and drop schemas.
+TEST_PG_DSN_ENV = "OPENALEX_LOCAL_TEST_PG_DSN"
+
+
+@pytest.fixture(scope="session")
+def pg_dsn():
+    """A disposable PostgreSQL: the CI service, or a private initdb cluster.
+
+    Skips (visibly, with the reason) when neither is available.
+    """
+    configured = os.environ.get(TEST_PG_DSN_ENV)
+    if configured:
+        yield configured
+        return
+    from scitex_dev.store.testing import ephemeral_cluster_dsn
+
+    try:
+        cluster = ephemeral_cluster_dsn()
+        dsn = cluster.__enter__()
+    except RuntimeError as exc:
+        pytest.skip(f"no disposable PostgreSQL: {exc}")
+    try:
+        yield dsn
+    finally:
+        cluster.__exit__(None, None, None)
+
+
+@contextlib.contextmanager
+def scoped_env(updates):
+    """Set (value) or unset (None) environment variables; restore on exit."""
+    saved = {name: os.environ.get(name) for name in updates}
+    try:
+        for name, value in updates.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = str(value)
+        yield
+    finally:
+        for name, value in saved.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+
+
+@pytest.fixture
+def isolated_corpus_env(tmp_path):
+    """No user/project config, no OPENALEX_LOCAL_* env, a private SCITEX_DIR.
+
+    The corpus resolver reads env, ``./.scitex`` and ``$SCITEX_DIR``; a test
+    that touches it must not see the developer's real settings (or the
+    fleet's), so all three are pinned to ``tmp_path``.
+    """
+    from openalex_local._core.db import close_db
+
+    updates = {n: None for n in os.environ if n.startswith("OPENALEX_LOCAL_")}
+    updates.pop(TEST_PG_DSN_ENV, None)
+    updates["SCITEX_DIR"] = str(tmp_path / "scitex")
+    cwd = os.getcwd()
+    with scoped_env(updates):
+        os.chdir(tmp_path)
+        Config.reset()
+        close_db()
+        try:
+            yield tmp_path
+        finally:
+            close_db()
+            Config.reset()
+            os.chdir(cwd)
 
 
 @pytest.fixture

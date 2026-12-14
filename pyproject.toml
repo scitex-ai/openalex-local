@@ -39,6 +39,8 @@ dependencies = [
     # package that imports a module declares it -- an indirect dependency is
     # someone else's promise to keep.
     "psycopg[binary]>=3.1",
+    # Reads .scitex/openalex-local/config.yaml (backend selection).
+    "pyyaml>=6.0",
 ]
 
 [project.optional-dependencies]

@@ -185,16 +185,17 @@ def configure(dsn: str) -> None:
     """
     Configure for direct corpus access at an explicit address.
 
-    Only needed to reach a corpus OTHER than the one this host resolves to.
-    Leave it alone and ``scitex_dev.store.host_store`` decides, which is what
-    ``SCITEX_STORE_DSN`` is for.
+    Only needed to reach a corpus OTHER than the configured one (see
+    ``OPENALEX_LOCAL_BACKEND`` and ``.scitex/openalex-local/config.yaml``).
 
     Args:
-        dsn: PostgreSQL connection string for the corpus
+        dsn: A SQLite file path (sqlite backend) or a PostgreSQL connection
+            string (postgresql backend).
 
     Example:
         >>> from openalex_local import configure
-        >>> configure("postgresql://reader@scitex-primary:55432/scitex")
+        >>> configure("/data/openalex/openalex.db")
+        >>> configure("postgresql://reader@db-host:5432/scitex")
     """
     Config.set_dsn(dsn)
     close_db()
@@ -242,31 +243,12 @@ def info() -> dict:
         return {"mode": "http", "status": "ok", **http_info}
 
     # DB mode - raises if the corpus cannot be opened
+    from .status_report import corpus_info
+
     db = get_db()
+    report = corpus_info(db)
 
-    # The recorded counters first. They come from the build steps and cost one
-    # lookup; COUNT(*) over 284M rows is a table scan and would make `info()`
-    # unusable on a full corpus. Falling back to MAX(id) is an approximation
-    # and is labelled as one below.
-    work_count = _recorded_int("total_works")
-    if work_count == 0:
-        try:
-            row = db.fetchone("SELECT MAX(id) as count FROM works")
-            work_count = (row["count"] or 0) if row else 0
-        except Exception:
-            work_count = 0
-
-    fts_count = _recorded_int("fts_total_indexed")
-    if fts_count == 0:
-        try:
-            row = db.fetchone(
-                "SELECT COUNT(*) as count FROM works WHERE search_vector IS NOT NULL"
-            )
-            fts_count = (row["count"] or 0) if row else 0
-        except Exception:
-            fts_count = 0
-
-    # Sources table is optional (requires build step 04)
+    # Sources table is optional (PostgreSQL build step 04)
     sources_count = 0
     has_sources = False
     try:
@@ -275,37 +257,17 @@ def info() -> dict:
             row = db.fetchone("SELECT COUNT(*) as count FROM sources")
             sources_count = (row["count"] or 0) if row else 0
     except Exception:
-        pass  # sources table not built yet
+        pass  # sources table not built
 
     return {
         "status": "ok",
         "mode": "db",
-        "dsn": db.dsn,
-        "work_count": work_count,
-        "fts_indexed": fts_count,
+        "dsn": report["database"],
+        **report,
+        "work_count": report["total_works"] or 0,
         "has_sources": has_sources,
         "sources_count": sources_count,
     }
-
-
-def _recorded_int(key: str) -> int:
-    """A counter the build steps recorded, or 0 when none was.
-
-    Zero rather than None so the caller's "fall back to a live query" branch
-    is one comparison. A store that is unreachable is also 0 here — the live
-    query then answers, and if that fails too the caller reports 0 rather
-    than raising in a status call.
-    """
-    from .state import get_metadata
-
-    try:
-        recorded = get_metadata(key)
-    except Exception:
-        return 0
-    try:
-        return int(recorded) if recorded else 0
-    except (TypeError, ValueError):
-        return 0
 
 
 def enrich(

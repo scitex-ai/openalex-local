@@ -22,6 +22,7 @@ live timer.
 
 import click
 
+from .db_build import build_cmd, download_cmd, list_cmd, promote_cmd, rollback_cmd
 from .update import update_cmd
 
 __all__ = ["db_group"]
@@ -31,13 +32,19 @@ __all__ = ["db_group"]
 def db_group() -> None:
     """Operate on the local OpenAlex database.
 
+    The backend is sqlite (default) or postgresql; set it with
+    OPENALEX_LOCAL_BACKEND or `backend:` in .scitex/openalex-local/config.yaml.
+
     \b
-    Example:
-      $ openalex-local db update --dry-run
-      $ openalex-local db update --yes --quiet
+    Example (a quarterly release):
+      $ openalex-local db download /data/openalex/snapshots/2026-10-14
+      $ openalex-local db build /data/openalex/snapshots/2026-10-14
+      $ openalex-local db promote 2026-10-14 --yes
+      $ openalex-local db rollback --yes      # if the new release misbehaves
     """
 
 
-db_group.add_command(update_cmd)
+for _cmd in (download_cmd, build_cmd, list_cmd, promote_cmd, rollback_cmd, update_cmd):
+    db_group.add_command(_cmd)
 
 # EOF

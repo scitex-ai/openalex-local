@@ -1,26 +1,22 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # File: src/openalex_local/_core/fts.py
-"""Full-text search over the corpus, using PostgreSQL's own index.
+"""Full-text search over the corpus, on either backend.
 
-``works.search_vector`` is a ``tsvector`` built from the title and abstract
-and covered by a GIN index (see ``scripts/database/03_build_fts_index.py``);
-matching is ``@@`` against a parsed query. There is no separate index table
-to join against any more, which removes a whole class of failure: the old
-external index was keyed on a row identifier the corpus table did not
-declare, so a rebuild that renumbered the corpus silently returned the WRONG
-work for every hit.
+One grammar on both: web-search syntax — bare words (all required),
+``"quoted phrases"``, ``or``, and a leading ``-`` to exclude. PostgreSQL
+parses it with ``websearch_to_tsquery`` against ``works.search_vector``;
+SQLite translates it to an FTS5 expression over ``works_fts``
+(:func:`openalex_local._core.backends.sqlite.websearch_to_fts5`). Neither
+raises on malformed input.
 
-WHY ``websearch_to_tsquery`` AND NOT A SANITISER
-------------------------------------------------
-The previous implementation quoted the user's words itself whenever it spotted
-a hyphen or punctuation, because an unbalanced operator was a hard error in the
-old engine's query syntax. ``websearch_to_tsquery`` takes the syntax users
-already know — bare words, ``"quoted phrases"``, ``or``, leading ``-`` to
-exclude — and, crucially, never raises on malformed input. So the guessing
-heuristic is deleted rather than ported: it existed to prevent an exception
-that can no longer occur, and it changed the meaning of any query containing a
-hyphen while doing so.
+Known difference: PostgreSQL's ``english`` configuration drops stop words
+("the", "of"), FTS5 does not, so a query made only of stop words matches
+nothing on PostgreSQL and literally on SQLite. Content-word queries return
+the same works on both (pinned by the parity tests).
+
+Results are ordered by ``works.id`` — LIMIT/OFFSET without an ORDER BY may
+repeat or skip rows across pages.
 """
 
 import time as _time
@@ -35,12 +31,7 @@ __all__ = [
     "search_ids",
 ]
 
-#: The text-search configuration the index was built with. Matching MUST use
-#: the same one: a query parsed under a different configuration stems words
-#: differently and silently misses rows the index does contain.
-TEXT_SEARCH_CONFIG = "english"
-
-_MATCH = "search_vector @@ websearch_to_tsquery(%s, %s)"
+from .backends.postgres import TEXT_SEARCH_CONFIG  # noqa: E402,F401 (re-export)
 
 
 def search(
@@ -71,25 +62,15 @@ def search(
 
     start = _time.perf_counter()
 
-    # Get total count
+    source, where, params = db.backend.fts_match(query)
     count_row = db.fetchone(
-        f"SELECT COUNT(*) as total FROM works WHERE {_MATCH}",
-        (TEXT_SEARCH_CONFIG, query),
+        f"SELECT COUNT(*) AS total FROM {source} WHERE {where}", params
     )
     total = count_row["total"] if count_row else 0
 
-    # Get matching works. ORDER BY is not decoration: LIMIT/OFFSET without one
-    # is free to return a row on two consecutive pages and omit another
-    # entirely, so paginating an unordered query loses results silently.
     rows = db.fetchall(
-        f"""
-        SELECT *
-        FROM works
-        WHERE {_MATCH}
-        ORDER BY id
-        LIMIT %s OFFSET %s
-        """,
-        (TEXT_SEARCH_CONFIG, query, limit, offset),
+        f"SELECT w.* FROM {source} WHERE {where} ORDER BY w.id LIMIT %s OFFSET %s",
+        params + (limit, offset),
     )
 
     elapsed_ms = (_time.perf_counter() - start) * 1000
@@ -122,10 +103,8 @@ def count(query: str, db: Optional[Database] = None) -> int:
     if db is None:
         db = get_db()
 
-    row = db.fetchone(
-        f"SELECT COUNT(*) as total FROM works WHERE {_MATCH}",
-        (TEXT_SEARCH_CONFIG, query),
-    )
+    source, where, params = db.backend.fts_match(query)
+    row = db.fetchone(f"SELECT COUNT(*) AS total FROM {source} WHERE {where}", params)
     return row["total"] if row else 0
 
 
@@ -148,15 +127,10 @@ def search_ids(
     if db is None:
         db = get_db()
 
+    source, where, params = db.backend.fts_match(query)
     rows = db.fetchall(
-        f"""
-        SELECT openalex_id
-        FROM works
-        WHERE {_MATCH}
-        ORDER BY id
-        LIMIT %s
-        """,
-        (TEXT_SEARCH_CONFIG, query, limit),
+        f"SELECT w.openalex_id FROM {source} WHERE {where} ORDER BY w.id LIMIT %s",
+        params + (limit,),
     )
 
     return [row["openalex_id"] for row in rows]

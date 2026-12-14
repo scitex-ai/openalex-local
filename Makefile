@@ -327,8 +327,8 @@ db-stats: ## Show detailed corpus statistics
 		echo ""; \
 		echo "Build counters:"; \
 		echo "─────────────────────────────────────────"; \
-		$(PYTHON) -c "from openalex_local._core.state import metadata_store; \
-			[print(r.values['key'], '=', r.values['value']) for r in metadata_store().rows()]" \
+		$(PYTHON) -c "from openalex_local._core.state import read_all; \
+			[print(k, '=', v) for k, v in sorted(read_all().items())]" \
 			2>/dev/null || echo "  (no counters recorded)"; \
 		echo ""; \
 		echo "Sample search test:"; \

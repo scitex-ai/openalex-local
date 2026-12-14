@@ -195,7 +195,6 @@ class TestCLICommands:
 # ---------------------------------------------------------------------------
 
 import json as _json
-import os as _os
 
 _FAKE_SCRIPT_TEMPLATE = """\
 import json
@@ -235,16 +234,23 @@ def fake_update_script(tmp_path):
     calls_path = tmp_path / "calls.json"
     script_path = tmp_path / "fake_differential_update.py"
     script_path.write_text(_FAKE_SCRIPT_TEMPLATE.format(calls_path=str(calls_path)))
-    env_var = "OPENALEX_LOCAL_DIFFERENTIAL_UPDATE_SCRIPT"
-    previous = _os.environ.get(env_var)
-    _os.environ[env_var] = str(script_path)
-    try:
-        yield calls_path
-    finally:
-        if previous is None:
-            _os.environ.pop(env_var, None)
-        else:
-            _os.environ[env_var] = previous
+    from conftest import scoped_env
+    from openalex_local._core.config import Config
+
+    # `db update` is the in-place PostgreSQL delta path, so the corpus is
+    # configured as postgresql. The fake script never connects; the DSN only
+    # has to be well-formed.
+    env = {
+        "OPENALEX_LOCAL_DIFFERENTIAL_UPDATE_SCRIPT": str(script_path),
+        "OPENALEX_LOCAL_BACKEND": "postgresql",
+        "OPENALEX_LOCAL_PG_DSN": "postgresql://reader@db.invalid:5432/scitex",
+    }
+    with scoped_env(env):
+        Config.reset()
+        try:
+            yield calls_path
+        finally:
+            Config.reset()
 
 
 class TestUpdateCommand:

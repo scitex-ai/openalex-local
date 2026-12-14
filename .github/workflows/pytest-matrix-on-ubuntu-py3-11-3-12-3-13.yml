@@ -21,6 +21,16 @@ jobs:
       # builds a connection string — it asks scitex_dev.store.host_store,
       # which reads exactly this variable.
       SCITEX_STORE_DSN: postgresql://postgres:postgres@localhost:5432/postgres
+      # The suite's general tests run against the PostgreSQL test corpus that
+      # scripts/create_test_db.py loads into `public`; the default backend is
+      # sqlite, so CI selects postgresql explicitly. Tests of the backend
+      # switch itself clear these variables (tests/conftest.py).
+      OPENALEX_LOCAL_BACKEND: postgresql
+      OPENALEX_LOCAL_PG_DSN: postgresql://postgres:postgres@localhost:5432/postgres
+      OPENALEX_LOCAL_PG_SCHEMA: public
+      # Disposable cluster for the backend-parity and promote tests. Only this
+      # variable is read for that purpose, never SCITEX_STORE_DSN.
+      OPENALEX_LOCAL_TEST_PG_DSN: postgresql://postgres:postgres@localhost:5432/postgres
     services:
       postgres:
         image: postgres:16

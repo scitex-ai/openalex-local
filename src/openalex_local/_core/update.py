@@ -23,7 +23,8 @@ import os as _os
 from pathlib import Path as _Path
 from typing import Optional as _Optional
 
-from .config import get_dsn as _get_dsn
+from .config import Config as _Config
+from .target import resolve_target as _resolve_target
 
 __all__ = ["update"]
 
@@ -65,8 +66,21 @@ def _load_differential_update():
 
 
 def _resolve_dsn(dsn: _Optional[str]) -> str:
-    """The corpus to update: the caller's explicit choice, or this host's."""
-    return dsn if dsn else _get_dsn()
+    """The corpus to update: the caller's explicit choice, or this host's.
+
+    PostgreSQL only. An in-place delta update is the 0.8 path; for a
+    quarterly release (about 94% of records change) build the release beside
+    the served corpus instead: ``openalex-local db build`` + ``db promote``,
+    which works on both backends.
+    """
+    target = _resolve_target(location=dsn) if dsn else _Config.get_target()
+    if not target.is_postgresql:
+        raise RuntimeError(
+            "`db update` (in-place delta) supports the postgresql backend only. "
+            "For sqlite, build the new release side by side: "
+            "`openalex-local db build <snapshot>` then `openalex-local db promote <release> --yes`."
+        )
+    return target.location
 
 
 def update(

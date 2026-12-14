@@ -7,6 +7,46 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+**Two storage backends: SQLite (default) and PostgreSQL.** Operator decision
+2026-12-14: a single user runs one SQLite file; SciTeX's deployment uses
+PostgreSQL. This reverses the 0.8.0 "PostgreSQL only" rule for the corpus.
+
+- Backend switch: `OPENALEX_LOCAL_BACKEND=sqlite|postgresql` or `backend:` in
+  `.scitex/openalex-local/config.yaml` (project, then `~/.scitex/...`).
+  Default `sqlite` at `~/.scitex/openalex-local/runtime/openalex.db`
+  (`OPENALEX_LOCAL_SQLITE_PATH` / `sqlite_path:`). PostgreSQL takes
+  `OPENALEX_LOCAL_PG_DSN` (default: `scitex_dev.store.host_store`) and
+  `OPENALEX_LOCAL_PG_SCHEMA` (default `openalex`). One resolver, no path
+  search; `/info` and `/health` name the backend and location.
+- Lookup, search, `/info`, `/health` and `info()` are written once over a
+  small backend layer (`_core/backends/`). Search syntax is the same on both
+  (web-search: words, `"phrases"`, `or`, `-exclude`); SQLite uses FTS5 with
+  the 0.7.x `works_fts` layout, so a 0.7.x SQLite file is served unchanged.
+- NEW `openalex-local db download | build | list | promote | rollback`
+  (Python: `openalex_local._build`). A build always writes a NEW corpus
+  (`releases/<release>/openalex.db` or schema `<schema>__b<release>`), never
+  the served one; `promote` switches atomically (symlink `os.replace` or schema
+  renames in one transaction) and keeps the previous corpus for `rollback`.
+  A running relay follows a promote without a restart.
+- Build fixes: the snapshot path is the current `s3://openalex/data/jsonl/works/`
+  (`data/works/` no longer exists; the download scripts are updated too);
+  `deleted_ids.csv.gz` (merged/withdrawn works) is applied; the newest copy of
+  a work wins when it appears in two partitions (0.7.x kept the oldest); the
+  local copy is checked against `manifest.json` sizes before building.
+- Build metadata moves back INSIDE each corpus (`_metadata`, the 0.7.x
+  table): `release`, `last_sync_date`, `total_works`, `fts_total_indexed`,
+  `deleted_ids_applied`, `build_started`, `build_completed`. `/info` reports
+  them; a staged build carries its own. (0.8.0 kept them in a
+  `scitex_dev.store.Store`, which cannot tell two builds apart.)
+- `/info` and `/health` report `backend` and `database` (password redacted;
+  0.8 returned the raw DSN) instead of `database_dsn`.
+- `configure(path_or_dsn)` / `Config.set_dsn` accept a SQLite path again.
+- `db update` (in-place delta) is PostgreSQL-only and refuses on sqlite;
+  for a quarterly release use `db build` + `db promote`.
+- The PostgreSQL corpus now lives in schema `openalex` (was the DSN's
+  default schema). `scripts/database/04`-`10` set `search_path` to it.
+- New dependency: `pyyaml>=6.0` (config file).
+
 ## [0.8.0]
 
 **Breaking.** The corpus moved to PostgreSQL and the package-local database
