@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 # File: tests/test_corpus_roundtrip.py
 """The corpus, end to end, against a real PostgreSQL.
 
@@ -30,11 +29,12 @@ import sys
 from pathlib import Path
 
 import pytest
+from conftest import scoped_env
 
 _SCRIPTS = Path(__file__).resolve().parents[1] / "scripts" / "database"
 sys.path.insert(0, str(_SCRIPTS))
 
-from _schema import (  # noqa: E402
+from _schema import (
     FTS_INDEX_DDL,
     WORKS_COLUMNS,
     WORKS_DDL,
@@ -55,9 +55,8 @@ def corpus():
     package resolves to it through the same ``host_store`` call it uses in
     production — the resolution path is under test too, not bypassed.
     """
-    from scitex_dev.store.testing import ephemeral_schema, writable_dsn
-
     from openalex_local._core.config import Config
+    from scitex_dev.store.testing import ephemeral_schema, writable_dsn
 
     saved = os.environ.get(STORE_DSN_ENV)
     stack = contextlib.ExitStack()
@@ -69,6 +68,16 @@ def corpus():
         scoped = stack.enter_context(ephemeral_schema(base, prefix="openalex_test"))
 
         os.environ[STORE_DSN_ENV] = scoped
+        schema = scoped.rsplit("search_path%3D", 1)[1]
+        stack.enter_context(
+            scoped_env(
+                {
+                    "OPENALEX_LOCAL_BACKEND": "postgresql",
+                    "OPENALEX_LOCAL_PG_DSN": scoped,
+                    "OPENALEX_LOCAL_PG_SCHEMA": schema,
+                }
+            )
+        )
         Config.reset()
 
         import psycopg
@@ -325,11 +334,17 @@ class TestPublicApi:
         # Act
         reported = openalex_local.info()
         # Assert
-        assert reported["dsn"] == corpus
+        # The location is shown with any password redacted.
+        from openalex_local._core.target import redact
+
+        assert (reported["backend"], reported["dsn"].split(" (schema")[0]) == (
+            "postgresql",
+            redact(corpus),
+        )
 
 
-class TestBuildMetadataStore:
-    """Build counters live in a real ``scitex_dev.store.Store``."""
+class TestBuildMetadata:
+    """Build counters live in the corpus's own ``_metadata`` table."""
 
     def test_a_counter_round_trips(self, corpus):
         # Arrange
@@ -363,8 +378,8 @@ class TestBuildMetadataStore:
         # Assert
         assert recorded is None
 
-    def test_info_prefers_the_recorded_counter(self, corpus):
-        """The counter is what makes ``info()`` cheap on a 284M-row corpus."""
+    def test_info_reports_the_recorded_counter(self, corpus):
+        """The counter is what makes ``info()`` cheap on a 460M-row corpus."""
         # Arrange
         _insert_work(corpus)
         import openalex_local
@@ -375,6 +390,7 @@ class TestBuildMetadataStore:
         # Act
         reported = openalex_local.info()
         # Assert
-        assert reported["work_count"] == 284000000
+        assert reported["work_count"] == 284_000_000
+
 
 # EOF

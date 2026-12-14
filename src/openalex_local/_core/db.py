@@ -1,44 +1,21 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # File: src/openalex_local/_core/db.py
-"""Open the corpus and run SQL against it.
+"""Open the corpus and run SQL against it — on either storage backend.
 
-The corpus lives in the fleet's PostgreSQL — the one
-:func:`scitex_dev.store.host_store` resolves — and nowhere else. There is no
-second engine to select, no path to fall back to and no `Backend` enum in this
-package, because a choice that can be made wrongly is a choice that eventually
-is. `_core/dsn.py` used to own that enum; it was deleted rather than trimmed,
-per the operator's 2026-08-29 ruling that a leaf package must not carry its own
-database layer.
+The corpus lives in SQLite (the default: one file) or PostgreSQL (one
+schema); :mod:`openalex_local._core.target` resolves which, and
+:mod:`openalex_local._core.backends` holds everything that differs between
+them. This module is written once for both: queries use ``%s`` placeholders
+and the backend adapts them.
 
-WHY THIS IS NOT A ``Store``
----------------------------
-:class:`scitex_dev.store.Store` is the primitive for RUNTIME STATE: a modest
-set of records, each write optimistically locked and appended to an oplog so
-two hosts can converge. The corpus is not that. It is 284M immutable rows
-rebuilt from an upstream snapshot, queried with joins and full-text search and
-never reconciled between hosts — replaying an oplog of 284M upserts would cost
-more than re-downloading the snapshot it came from.
-
-So the primitive is used for what it is FOR, in two places rather than none:
-
-* :func:`scitex_dev.store.host_store` resolves the DSN here. This module
-  never builds a connection string, so "which database?" has exactly one
-  answer fleet-wide and ``SCITEX_STORE_DSN`` moves it.
-* :mod:`openalex_local._core.state` keeps the build metadata in a real
-  ``Store`` — a handful of key/value records, which is precisely its shape.
-
-Anything awkward about that split is a gap to fix in ``scitex_dev.store``,
-not to paper over here.
-
-AUTOCOMMIT IS LOAD-BEARING
+WHY RECONNECT CHECKS EXIST
 --------------------------
-:func:`info` probes for optional tables by querying them and catching the
-failure. Inside a transaction the FIRST such failure poisons the session and
-every later statement raises ``InFailedSqlTransaction`` — the probe would then
-report the remaining tables absent when they are present. Autocommit gives
-each statement its own transaction, so a failed probe costs only its own
-answer.
+A promote swaps the served corpus underneath a running server. PostgreSQL
+resolves the schema by name on every statement, so nothing is needed there.
+SQLite holds the old FILE open, so :func:`get_db` compares the backend's
+``served_identity`` (the symlink's resolved path) with the one the
+connection was opened on and reopens when they differ.
 """
 
 from __future__ import annotations
@@ -48,10 +25,10 @@ import threading as _threading
 from contextlib import contextmanager as _contextmanager
 from typing import Any, Dict, Generator, List, Optional
 
-import psycopg as _psycopg
-from psycopg.rows import dict_row as _dict_row
-
+from .backends import Backend as _Backend
+from .backends import backend_for as _backend_for
 from .config import Config as _Config
+from .target import CorpusTarget as _CorpusTarget
 
 __all__ = [
     "Database",
@@ -65,27 +42,51 @@ __all__ = [
 class Database:
     """One open connection to the corpus.
 
-    Usable directly or as a context manager. Rows come back as ``dict`` —
-    the same mapping access the previous row factory offered, so a caller
-    reading ``row["title"]`` is unaffected by the engine change.
+    Usable directly or as a context manager. Rows come back as ``dict`` on
+    both backends.
     """
 
-    def __init__(self, dsn: Optional[str] = None):
+    def __init__(
+        self,
+        dsn: Optional[str] = None,
+        *,
+        target: Optional[_CorpusTarget] = None,
+        readonly: bool = True,
+    ):
         """Open the corpus.
 
         Args:
-            dsn: Connection string. When None, the DSN
-                :func:`scitex_dev.store.host_store` resolves for this host.
+            dsn: A PostgreSQL DSN or a SQLite file path. When None, the
+                corpus this process resolves to (see ``_core.target``).
+            target: A fully resolved target (wins over ``dsn``).
+            readonly: Open for reading only (the default for serving).
         """
-        self.dsn = dsn or _Config.get_dsn()
-        self.conn: Optional[_psycopg.Connection] = None
+        if target is None:
+            target = _Config.get_target() if not dsn else _Config.target_for(dsn)
+        self.target: _CorpusTarget = target
+        self.backend: _Backend = _backend_for(target)
+        self.readonly = readonly
+        self.identity = self.backend.served_identity(target)
+        self.conn = None
         self._connect()
+
+    @property
+    def dsn(self) -> str:
+        """The corpus location (path or DSN). Kept for 0.8 callers."""
+        return self.target.location
+
+    @property
+    def backend_name(self) -> str:
+        return self.backend.name
 
     def _connect(self) -> None:
         """Establish the connection."""
-        self.conn = _psycopg.connect(
-            self.dsn, row_factory=_dict_row, autocommit=True
-        )
+        self.conn = self.backend.connect(self.target, readonly=self.readonly)
+
+    def is_stale(self) -> bool:
+        """Whether a promote has swapped the served corpus since opening."""
+        current = self.backend.served_identity(self.target)
+        return current is not None and current != self.identity
 
     def close(self) -> None:
         """Close the connection."""
@@ -99,9 +100,9 @@ class Database:
     def __exit__(self, exc_type, exc_val, exc_tb) -> None:
         self.close()
 
-    def execute(self, query: str, params: tuple = ()) -> _psycopg.Cursor:
-        """Execute one statement and return its cursor."""
-        return self.conn.execute(query, params)
+    def execute(self, query: str, params: tuple = ()) -> Any:
+        """Execute one ``%s``-placeholder statement and return its cursor."""
+        return self.backend.execute(self.conn, query, params)
 
     def fetchone(self, query: str, params: tuple = ()) -> Optional[Dict[str, Any]]:
         """Execute and fetch one row, or None."""
@@ -155,6 +156,8 @@ class Database:
         selected it as ``jsonb``) is passed through untouched.
         """
         result = dict(row)
+        if "is_oa" in result and result["is_oa"] is not None:
+            result["is_oa"] = bool(result["is_oa"])
 
         for field in ["authors_json", "concepts_json", "topics_json"]:
             if field in result and result[field]:
@@ -237,13 +240,12 @@ class Database:
         return None
 
     def has_table(self, name: str) -> bool:
-        """Whether ``name`` resolves to a relation the current role can see.
+        """Whether ``name`` is a table in the served corpus."""
+        return self.backend.has_table(self.conn, name)
 
-        ``to_regclass`` answers without raising, so this is one round trip
-        and needs no exception handler at the call site.
-        """
-        row = self.fetchone("SELECT to_regclass(%s) IS NOT NULL AS present", (name,))
-        return bool(row and row["present"])
+    def meta(self) -> Dict[str, str]:
+        """The corpus's recorded build metadata (``{}`` when none)."""
+        return self.backend.read_meta(self.conn)
 
     def has_sources_table(self) -> bool:
         """Check if sources table exists."""
@@ -260,16 +262,20 @@ def _loads_or(value: Any, fallback: Any) -> Any:
         return fallback
 
 
-# Thread-local storage: a psycopg connection is not safe to share across
+# Thread-local storage: neither driver's connection is safe to share across
 # threads, so each thread opens its own.
 _local = _threading.local()
 
 
 def get_db() -> Database:
     """Get or create the calling thread's corpus connection."""
-    if not hasattr(_local, "db") or _local.db is None:
-        _local.db = Database()
-    return _local.db
+    db = getattr(_local, "db", None)
+    if db is not None and db.is_stale():
+        db.close()
+        db = None
+    if db is None:
+        db = _local.db = Database()
+    return db
 
 
 def close_db() -> None:
@@ -282,11 +288,8 @@ def close_db() -> None:
 def corpus_available() -> bool:
     """Whether the corpus is reachable AND actually holds a ``works`` table.
 
-    Both halves matter. A reachable server with no corpus in it is the case
-    that used to read as "database found" — the old check asked only whether
-    a FILE existed, so an empty or half-built database counted as present and
-    every query then failed one layer down, where the message names a missing
-    table rather than a missing corpus.
+    Both halves matter: an empty or half-built database must not count as
+    present, or every query fails one layer down on a missing table.
     """
     try:
         with Database() as db:
@@ -301,7 +304,7 @@ def connection(dsn: Optional[str] = None) -> Generator[Database, None, None]:
     Context manager for a corpus connection.
 
     Args:
-        dsn: Connection string. If None, resolved for this host.
+        dsn: PostgreSQL DSN or SQLite path. If None, resolved for this host.
 
     Yields:
         Database instance

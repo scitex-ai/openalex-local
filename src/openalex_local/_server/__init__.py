@@ -77,62 +77,31 @@ def root():
 
 
 def health():
-    """Health check endpoint."""
+    """Health check: backend, location and whether ``works`` answers."""
     from .._core.db import get_db
+    from .._core.status_report import corpus_health
 
     try:
-        db = get_db()
-        return {
-            "status": "healthy",
-            "database_connected": db is not None,
-            "database_dsn": db.dsn if db else None,
-        }
+        return corpus_health(get_db())
     except Exception as e:
-        return {
-            "status": "unhealthy",
-            "error": str(e),
-        }
+        return {"status": "unhealthy", "database_connected": False, "error": str(e)}
 
 
 def info():
-    """Get database statistics."""
+    """Corpus freshness and size: backend, release date and record counts.
+
+    Counts are the ones recorded at build time in the corpus's ``_metadata``
+    (never a ``COUNT(*)`` over hundreds of millions of rows).
+    """
     from .._core.db import get_db
+    from .._core.status_report import corpus_info
 
+    base = {"name": "OpenAlex Local API", "version": __version__, "mode": "local"}
     try:
-        db = get_db()
+        report = corpus_info(get_db())
     except Exception as e:
-        return {
-            "name": "OpenAlex Local API",
-            "version": __version__,
-            "status": "error",
-            "error": f"Database unavailable: {e}",
-            "mode": "local",
-            "total_works": 0,
-            "fts_indexed": 0,
-            "database_dsn": None,
-        }
-
-    # Recorded counters, not COUNT(*): a scan of 459M rows is too slow to serve
-    # from an HTTP endpoint. They live in the build-metadata store now.
-    work_count = 0
-    fts_count = 0
-    try:
-        from .._core.state import get_metadata
-
-        work_count = int(get_metadata("total_works") or 0)
-        fts_count = int(get_metadata("fts_total_indexed") or 0)
-    except Exception:
-        pass  # never built, or the store is unreachable from here
-
-    return {
-        "name": "OpenAlex Local API",
-        "version": __version__,
-        "status": "running",
-        "mode": "local",
-        "total_works": work_count,
-        "fts_indexed": fts_count,
-        "database_dsn": db.dsn,
-    }
+        return {**base, "status": "error", "error": f"Database unavailable: {e}"}
+    return {**base, "status": "running", **report}
 
 
 # Default port: SCITEX convention (3129X scheme)
