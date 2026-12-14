@@ -12,6 +12,11 @@ Rows are UPSERTED on ``openalex_id``, newest partition last, so a work that
 appears in two partitions keeps its newest copy. (0.7.x kept the OLDEST,
 via ``INSERT OR IGNORE``.) Secondary and full-text indexes are created once,
 after the load, which is several times faster than maintaining them per row.
+
+TODO(measure): PostgreSQL loads with batched upserts (about 3.5k rows/s on a
+50k-row sample). COPY into an unlogged staging table plus one
+``INSERT ... SELECT DISTINCT ON`` may be several times faster; measure it
+on a full release before switching.
 """
 
 from __future__ import annotations

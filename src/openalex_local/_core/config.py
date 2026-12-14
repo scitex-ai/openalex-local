@@ -6,8 +6,8 @@
 WHICH CORPUS is resolved in exactly one place,
 :func:`openalex_local._core.target.resolve_target`: explicit value, then
 environment, then project and user ``config.yaml``, then the default
-(SQLite at ``<runtime>/openalex.db``). For the PostgreSQL backend with no
-DSN configured, :func:`scitex_dev.store.host_store` supplies it.
+(SQLite at ``<runtime>/openalex.db``). The PostgreSQL backend has no
+default DSN: without one it raises ``MissingDsnError``.
 
 This module only caches that answer per process and holds the access mode
 (direct database vs HTTP relay).

@@ -10,7 +10,7 @@ backends) and these scripts parse a record identically.
 The optional tables these scripts add (sources, citations, impact factors)
 are PostgreSQL-only. ``connect`` resolves the DSN and schema the package
 resolves for the ``postgresql`` backend (``OPENALEX_LOCAL_PG_DSN`` /
-``OPENALEX_LOCAL_PG_SCHEMA`` / config, else ``scitex_dev.store.host_store``)
+``OPENALEX_LOCAL_PG_SCHEMA`` / config; there is no default server)
 and sets ``search_path`` to that schema, so a script writes beside the
 ``works`` table it reads. Pass ``--dsn`` to override the DSN and set
 ``OPENALEX_LOCAL_PG_SCHEMA`` to run a step against a staged build schema.

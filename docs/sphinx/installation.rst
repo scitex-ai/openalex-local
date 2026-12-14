@@ -46,9 +46,15 @@ schema, default ``openalex``). Resolution, first match wins: explicit
 value, environment (``OPENALEX_LOCAL_BACKEND``, ``OPENALEX_LOCAL_SQLITE_PATH``,
 ``OPENALEX_LOCAL_PG_DSN``, ``OPENALEX_LOCAL_PG_SCHEMA``),
 ``./.scitex/openalex-local/config.yaml``,
-``~/.scitex/openalex-local/config.yaml``, default. For ``postgresql``
-without a DSN, ``scitex_dev.store.host_store`` supplies one
-(``SCITEX_STORE_DSN`` moves it).
+``~/.scitex/openalex-local/config.yaml``, default. ``postgresql`` has no
+default DSN: without ``OPENALEX_LOCAL_PG_DSN`` / ``postgresql_dsn:`` every
+command fails with ``MissingDsnError``, so the corpus (1 TB+) can never land
+in a shared server by accident.
+
+An existing 0.7.x SQLite file can be served as is (set
+``OPENALEX_LOCAL_SQLITE_PATH``); the first ``db promote`` hard-links it to
+``releases/_adopted-<mtime>/`` (same filesystem, no copy) and keeps it as the
+rollback copy.
 
 Build a release beside the served corpus and switch to it:
 
@@ -130,7 +136,7 @@ Environment Variables
      - ``~/.scitex/openalex-local/runtime/openalex.db``
    * - ``OPENALEX_LOCAL_PG_DSN`` / ``OPENALEX_LOCAL_PG_SCHEMA``
      - PostgreSQL DSN and served schema
-     - ``host_store`` / ``openalex``
+     - none (required for ``postgresql``) / ``openalex``
    * - ``OPENALEX_LOCAL_MODE``
      - Force mode: ``db`` or ``http``
      - Auto

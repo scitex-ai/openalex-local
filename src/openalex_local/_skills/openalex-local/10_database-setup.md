@@ -36,7 +36,7 @@ postgresql_schema: openalex
 |----------|---------|---------|
 | `OPENALEX_LOCAL_BACKEND` | `sqlite` or `postgresql` | `postgresql` |
 | `OPENALEX_LOCAL_SQLITE_PATH` | served SQLite path | `/data/openalex/openalex.db` |
-| `OPENALEX_LOCAL_PG_DSN` | PostgreSQL DSN (default: `scitex_dev.store.host_store`, moved by `SCITEX_STORE_DSN`) | `postgresql://reader@db-host:5432/scitex` |
+| `OPENALEX_LOCAL_PG_DSN` | PostgreSQL DSN. REQUIRED for `postgresql`: there is no default server, and without it every command fails with `MissingDsnError` naming these settings. The corpus (1 TB+) must never land in the shared fleet store by accident. | `postgresql://reader@db-host:5432/scitex` |
 | `OPENALEX_LOCAL_PG_SCHEMA` | served schema | `openalex` |
 | `OPENALEX_LOCAL_API_URL` | HTTP relay URL | `http://localhost:31292` |
 | `OPENALEX_LOCAL_MODE` | force `db`, `http` or `auto` | `http` |
@@ -70,6 +70,13 @@ Where builds go:
 | served | `<dir>/openalex.db` (relative symlink) | schema `openalex` |
 | previous (rollback) | `<dir>/openalex.db.previous` | schema `openalex__previous` |
 | switch | `os.replace` of the symlink | schema renames in one transaction |
+
+Moving an existing 0.7.x deployment: point `OPENALEX_LOCAL_SQLITE_PATH` at
+the file it already serves. That file keeps serving unchanged. On the first
+`db promote`, it is hard-linked (no copy; the build must be on the same
+filesystem) to `releases/_adopted-<mtime>/openalex.db`, the served path
+becomes a symlink to the new build, and the adopted file is the rollback
+copy (`db rollback` returns to it).
 
 One previous corpus is kept. A second promote refuses unless `--drop-previous`
 (which deletes that oldest corpus). A running relay follows a promote without a

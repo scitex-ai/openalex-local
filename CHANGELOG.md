@@ -15,7 +15,9 @@ PostgreSQL. This reverses the 0.8.0 "PostgreSQL only" rule for the corpus.
   `.scitex/openalex-local/config.yaml` (project, then `~/.scitex/...`).
   Default `sqlite` at `~/.scitex/openalex-local/runtime/openalex.db`
   (`OPENALEX_LOCAL_SQLITE_PATH` / `sqlite_path:`). PostgreSQL takes
-  `OPENALEX_LOCAL_PG_DSN` (default: `scitex_dev.store.host_store`) and
+  `OPENALEX_LOCAL_PG_DSN` (REQUIRED: no default server; without it every
+  command fails with `MissingDsnError` naming the settings, so the 1 TB+
+  corpus never lands in the fleet store by accident) and
   `OPENALEX_LOCAL_PG_SCHEMA` (default `openalex`). One resolver, no path
   search; `/info` and `/health` name the backend and location.
 - Lookup, search, `/info`, `/health` and `info()` are written once over a
@@ -27,7 +29,10 @@ PostgreSQL. This reverses the 0.8.0 "PostgreSQL only" rule for the corpus.
   (`releases/<release>/openalex.db` or schema `<schema>__b<release>`), never
   the served one; `promote` switches atomically (symlink `os.replace` or schema
   renames in one transaction) and keeps the previous corpus for `rollback`.
-  A running relay follows a promote without a restart.
+  A running relay follows a promote without a restart. On the first
+  promote, a served SQLite path that is a regular file (0.7.x layout) is
+  hard-linked to `releases/_adopted-<mtime>/` (no copy, same filesystem)
+  and becomes the rollback copy.
 - Build fixes: the snapshot path is the current `s3://openalex/data/jsonl/works/`
   (`data/works/` no longer exists; the download scripts are updated too);
   `deleted_ids.csv.gz` (merged/withdrawn works) is applied; the newest copy of
@@ -46,6 +51,9 @@ PostgreSQL. This reverses the 0.8.0 "PostgreSQL only" rule for the corpus.
 - The PostgreSQL corpus now lives in schema `openalex` (was the DSN's
   default schema). `scripts/database/04`-`10` set `search_path` to it.
 - New dependency: `pyyaml>=6.0` (config file).
+- The PostgreSQL loader upserts row batches (safe if a work appears in two
+  partitions). A COPY-based loader may be several times faster; to be
+  measured on a full release before switching.
 
 ## [0.8.0]
 

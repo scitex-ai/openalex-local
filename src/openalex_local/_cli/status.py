@@ -42,10 +42,10 @@ def status_cmd(as_json):
     click.echo("Environment Variables:")
     click.echo()
     env_vars = [
-        (
-            "SCITEX_STORE_DSN",
-            "Corpus DSN override (read by scitex_dev.store.host_store)",
-        ),
+        ("OPENALEX_LOCAL_BACKEND", "Corpus backend: sqlite (default) or postgresql"),
+        ("OPENALEX_LOCAL_SQLITE_PATH", "Served SQLite file"),
+        ("OPENALEX_LOCAL_PG_DSN", "PostgreSQL DSN (required for postgresql)"),
+        ("OPENALEX_LOCAL_PG_SCHEMA", "PostgreSQL schema (default openalex)"),
         (
             "OPENALEX_LOCAL_API_URL",
             f"HTTP API URL (e.g., http://localhost:{DEFAULT_PORT})",

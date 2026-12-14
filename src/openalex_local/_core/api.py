@@ -9,8 +9,8 @@ Mode is auto-detected or can be set explicitly via:
 - OPENALEX_LOCAL_API_URL environment variable (API URL)
 - configure() or configure_http() functions
 
-Where the corpus lives is resolved by ``scitex_dev.store.host_store`` and is
-moved with ``SCITEX_STORE_DSN``; this package holds no second answer.
+Where the corpus lives is resolved by ``_core.target.resolve_target``
+(sqlite by default; postgresql needs an explicit DSN).
 """
 
 from typing import List, Optional

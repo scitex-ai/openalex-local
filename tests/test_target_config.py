@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from conftest import scoped_env
 from openalex_local._core.config import Config
-from openalex_local._core.target import redact, resolve_target
+from openalex_local._core.target import MissingDsnError, redact, resolve_target
 
 PG = "postgresql://reader:secret@db.invalid:5432/scitex"
 
@@ -80,15 +80,54 @@ class TestBackendSwitch:
         # Assert
         assert target.backend == "sqlite"
 
-    def test_postgresql_without_dsn_asks_the_host_store(self, isolated_corpus_env):
+    def test_postgresql_without_dsn_is_refused(self, isolated_corpus_env):
         # Arrange
-        elsewhere = "postgresql://reader@store.invalid:55432/scitex"
-        env = {"OPENALEX_LOCAL_BACKEND": "postgresql", "SCITEX_STORE_DSN": elsewhere}
+        env = {"OPENALEX_LOCAL_BACKEND": "postgresql", "OPENALEX_LOCAL_PG_DSN": None}
+        # Act
+        resolving = pytest.raises(MissingDsnError, match="OPENALEX_LOCAL_PG_DSN")
+        # Assert
+        with scoped_env(env), resolving:
+            resolve_target()
+
+    def test_postgresql_never_falls_back_to_the_fleet_store(self, isolated_corpus_env):
+        # Arrange: a fleet store address is set, but it must NOT be used
+        env = {
+            "OPENALEX_LOCAL_BACKEND": "postgresql",
+            "OPENALEX_LOCAL_PG_DSN": None,
+            "SCITEX_STORE_DSN": "postgresql://reader@store.invalid:55432/scitex",
+        }
+        # Act
+        resolving = pytest.raises(MissingDsnError)
+        # Assert
+        with scoped_env(env), resolving:
+            resolve_target()
+
+    def test_postgresql_in_config_file_without_dsn_is_refused(
+        self, isolated_corpus_env
+    ):
+        # Arrange
+        _write(_project_config(isolated_corpus_env), "backend: postgresql\n")
+        # Act
+        resolving = pytest.raises(MissingDsnError, match="postgresql_dsn")
+        # Assert
+        with resolving:
+            resolve_target()
+
+    def test_server_info_reports_the_missing_dsn_instead_of_crashing(
+        self, isolated_corpus_env
+    ):
+        # Arrange
+        from openalex_local._server import info
+
+        env = {"OPENALEX_LOCAL_BACKEND": "postgresql"}
         # Act
         with scoped_env(env):
-            target = resolve_target()
+            Config.reset()
+            report = info()
         # Assert
-        assert target.location == elsewhere
+        assert (
+            report["status"] == "error" and "OPENALEX_LOCAL_PG_DSN" in report["error"]
+        )
 
     def test_set_dsn_with_a_dsn_selects_postgresql(self, isolated_corpus_env):
         # Arrange

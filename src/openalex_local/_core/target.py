@@ -19,8 +19,11 @@ Each setting is resolved independently, first match wins:
 3. the project config ``./.scitex/openalex-local/config.yaml``;
 4. the user config ``$SCITEX_DIR/openalex-local/config.yaml``
    (``~/.scitex/openalex-local/config.yaml``);
-5. the default: ``sqlite`` at ``<runtime>/openalex.db``. For ``postgresql``
-   with no DSN configured, :func:`scitex_dev.store.host_store` decides.
+5. the default: ``sqlite`` at ``<runtime>/openalex.db``. ``postgresql`` has
+   NO default DSN: without one from steps 1-4 it raises
+   :class:`MissingDsnError`. The corpus (1 TB+) must never land in the shared
+   fleet store (``scitex_dev.store.host_store``) or any other server by
+   default.
 
 There is no search over candidate paths. 0.7.x tried four locations and
 served whichever file existed; that is why it was removed in 0.8.0, and it
@@ -49,6 +52,7 @@ __all__ = [
     "DEFAULT_BACKEND",
     "DEFAULT_PG_SCHEMA",
     "CorpusTarget",
+    "MissingDsnError",
     "config_paths",
     "redact",
     "resolve_target",
@@ -77,6 +81,10 @@ ENV_BACKEND = "OPENALEX_LOCAL_BACKEND"
 ENV_SQLITE_PATH = "OPENALEX_LOCAL_SQLITE_PATH"
 ENV_PG_DSN = "OPENALEX_LOCAL_PG_DSN"
 ENV_PG_SCHEMA = "OPENALEX_LOCAL_PG_SCHEMA"
+
+
+class MissingDsnError(ValueError):
+    """``postgresql`` was selected but no DSN was configured anywhere."""
 
 
 @_dataclass(frozen=True)
@@ -226,9 +234,18 @@ def resolve_target(
 
     dsn = location or _lookup("postgresql_dsn", ENV_PG_DSN, layers)[0]
     if not dsn:
-        from scitex_dev.store import host_store
-
-        dsn = host_store(pkg="openalex_local", name="corpus").dsn
+        # NO FALLBACK. The corpus is 1 TB+; resolving to the fleet store (or
+        # any other default server) would silently put it somewhere shared.
+        raise MissingDsnError(
+            "backend 'postgresql' needs an explicit DSN and none is configured. "
+            f"Set {ENV_PG_DSN}=postgresql://user@host:5432/db, or "
+            "`postgresql_dsn:` in ./.scitex/openalex-local/config.yaml or "
+            "~/.scitex/openalex-local/config.yaml, or pass the DSN explicitly "
+            f"(configure(dsn) / --dsn). The schema is {ENV_PG_SCHEMA} / "
+            "`postgresql_schema:` (default 'openalex'). There is deliberately "
+            "no default server: the corpus must never land in the shared "
+            "fleet store by accident."
+        )
     if not looks_like_dsn(dsn):
         raise ValueError(
             f"{redact(dsn)!r} is not a PostgreSQL DSN; it must start with "

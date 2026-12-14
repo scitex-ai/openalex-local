@@ -10,12 +10,9 @@ The heavy lifting is NOT reimplemented here — this module only resolves the
 target and forwards to ``differential_update`` so the CLI (``openalex-local db
 update``) and the Python API (``openalex_local.update``) share one code path.
 
-WHERE IT WRITES is resolved by ``scitex_dev.store.host_store``. There is no
-first-run fallback to a repo-local file any more: that fallback existed to
-create a database where none was found, and it is exactly the behaviour that
-let an update quietly build a second, private corpus in whatever directory the
-timer happened to start in. If the store is unreachable this now fails and
-says so.
+WHERE IT WRITES is the configured postgresql corpus
+(``_core.target.resolve_target``). There is no default server and no
+first-run fallback: without an explicit DSN this fails and says so.
 """
 
 import importlib.util as _importlib_util
@@ -98,9 +95,8 @@ def update(
     Parameters
     ----------
     dsn : str, optional
-        PostgreSQL connection string override. Defaults to the corpus
-        ``scitex_dev.store.host_store`` resolves for this host, which
-        ``SCITEX_STORE_DSN`` moves.
+        PostgreSQL connection string override. Defaults to the configured
+        ``OPENALEX_LOCAL_PG_DSN`` / ``postgresql_dsn:`` (required).
     since : str, optional
         Override start date (``YYYY-MM-DD``). Defaults to the recorded
         ``last_sync_date``.

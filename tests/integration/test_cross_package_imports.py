@@ -10,9 +10,6 @@ CROSS_PACKAGE_IMPORTS = [
     "scitex_dev._cli._completion",
     "scitex_dev.cli",
     "scitex_dev.ecosystem",
-    # The store primitive. It resolves where the corpus lives, so this one is
-    # not optional in any install: `scitex-dev>=0.57.0` is a hard dependency.
-    "scitex_dev.store",
     "scitex_dev.system_deps",
 ]
 
