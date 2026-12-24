@@ -11,6 +11,7 @@ CROSS_PACKAGE_IMPORTS = [
     "scitex_dev.cli",
     "scitex_dev.ecosystem",
     "scitex_dev.system_deps",
+    "scitex_logging",
 ]
 
 

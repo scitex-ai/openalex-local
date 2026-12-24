@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Incremental corpus update for openalex_local.
 
-Thin wrapper around the project's differential-update logic
-(``scripts/database/10_differential_update.py``). Delta-syncs the OpenAlex S3
+Thin wrapper around the packaged differential-update logic
+(:mod:`openalex_local._core._differential_update`). Delta-syncs the OpenAlex S3
 snapshot directories newer than the recorded ``last_sync_date`` and upserts
 them into the corpus.
 
@@ -27,29 +27,19 @@ __all__ = ["update"]
 
 # Repo root: <repo>/src/openalex_local/_core/update.py -> parents[3].
 _REPO_ROOT = _Path(__file__).resolve().parents[3]
-_DEFAULT_DIFFERENTIAL_UPDATE_SCRIPT = (
-    _REPO_ROOT / "scripts" / "database" / "10_differential_update.py"
-)
 # Env override — lets callers (and tests) point at an alternate script
 # that exposes the same ``differential_update`` entry point.
 _SCRIPT_ENV_VAR = "OPENALEX_LOCAL_DIFFERENTIAL_UPDATE_SCRIPT"
 
 
-def _differential_update_script() -> _Path:
-    """Resolve the differential-update script path (env override first)."""
-    env_path = _os.environ.get(_SCRIPT_ENV_VAR)
-    if env_path:
-        return _Path(env_path)
-    return _DEFAULT_DIFFERENTIAL_UPDATE_SCRIPT
-
-
 def _load_differential_update():
-    """Load ``differential_update`` from the database script.
+    """Load the packaged updater, or the caller's script override."""
+    env_path = _os.environ.get(_SCRIPT_ENV_VAR)
+    if not env_path:
+        from ._differential_update import differential_update
 
-    The sync logic lives under ``scripts/`` (outside the importable
-    package), so it is loaded by file path rather than reimplemented.
-    """
-    script = _differential_update_script()
+        return differential_update
+    script = _Path(env_path)
     if not script.exists():
         raise FileNotFoundError(
             f"Differential update script not found: {script}"
@@ -104,7 +94,8 @@ def update(
         Preview only — list what would be downloaded without writing.
     snapshot_dir : str, optional
         Snapshot works directory. Defaults to
-        ``<repo>/data/snapshot/works``.
+        ``<repo>/data/snapshot/works`` in a checkout and to the package
+        runtime directory in a wheel installation.
 
     Returns
     -------
@@ -114,11 +105,14 @@ def update(
         applicable).
     """
     resolved_dsn = _resolve_dsn(dsn)
-    resolved_snapshot = (
-        _Path(snapshot_dir)
-        if snapshot_dir
-        else _REPO_ROOT / "data" / "snapshot" / "works"
-    )
+    if snapshot_dir:
+        resolved_snapshot = _Path(snapshot_dir)
+    elif (_REPO_ROOT / "scripts" / "database" / "10_differential_update.py").is_file():
+        resolved_snapshot = _REPO_ROOT / "data" / "snapshot" / "works"
+    else:
+        from .paths import get_runtime_dir
+
+        resolved_snapshot = get_runtime_dir() / "snapshot" / "works"
 
     differential_update = _load_differential_update()
     return differential_update(

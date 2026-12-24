@@ -48,6 +48,16 @@ PostgreSQL. This reverses the 0.8.0 "PostgreSQL only" rule for the corpus.
 - `configure(path_or_dsn)` / `Config.set_dsn` accept a SQLite path again.
 - `db update` (in-place delta) is PostgreSQL-only and refuses on sqlite;
   for a quarterly release use `db build` + `db promote`.
+- `db update` no longer skips data after a failure. A failed S3 listing or
+  download, an empty partition or a malformed record used to be logged while
+  the update still reported success, and all but the listing failure moved
+  the sync date forward, so the missing records were never fetched again. Now
+  any of them fails the update and keeps the sync date.
+- `db update` without a recorded sync date asks for `--since` instead of
+  assuming the last 30 days, and keeps the sync date in the corpus named by
+  `--dsn`.
+- `db update` works from a wheel install (the updater is packaged), and takes
+  `--snapshot-dir`.
 - The PostgreSQL corpus now lives in schema `openalex` (was the DSN's
   default schema). `scripts/database/04`-`10` set `search_path` to it.
 - New dependency: `pyyaml>=6.0` (config file).

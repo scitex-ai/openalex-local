@@ -103,6 +103,24 @@ Sources, citations and impact-factor tables (`scripts/database/04`-`09`) and
 the in-place delta update (`openalex-local db update`) run on the
 `postgresql` backend only, against `OPENALEX_LOCAL_PG_SCHEMA`.
 
+## Incremental updates (PostgreSQL only)
+
+`db update` downloads the works partitions newer than the corpus's
+`last_sync_date` and upserts them in place. It needs the `aws` command
+(`pip install 'openalex-local[download]'`). Point the snapshot directory at a
+volume with room for the compressed files.
+
+```bash
+openalex-local db update --snapshot-dir /data/openalex/works --dry-run
+openalex-local db update --snapshot-dir /data/openalex/works --yes
+```
+
+If the corpus has no recorded sync date, supply `--since YYYY-MM-DD` with the
+last date already included in it. A failed listing, download or ingest exits
+non-zero and leaves the sync date at its prior value; rerunning is safe, since
+rows are upserted. With `--dsn`, the sync date is read from and written to that
+corpus.
+
 ## Access modes
 
 ```bash
