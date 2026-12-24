@@ -5,7 +5,7 @@ import argparse
 import json
 from pathlib import Path
 
-from openalex_local._core._build_helpers import resolve_dsn
+from openalex_local._build.postgres_connection import resolve_dsn
 from openalex_local._core._differential_update import differential_update
 
 DEFAULT_SNAPSHOT_DIR = Path(__file__).resolve().parents[2] / "data" / "snapshot" / "works"

@@ -17,7 +17,7 @@ PROJECT_ROOT="$(dirname "$(dirname "$SCRIPT_DIR")")"
 DATA_DIR="${PROJECT_ROOT}/data/snapshot"
 LOG_DIR="${PROJECT_ROOT}/logs"
 
-OPENALEX_S3_BASE="s3://openalex/data"
+OPENALEX_S3_BASE="s3://openalex/data/jsonl"  # 2026 layout: s3://openalex/data/<entity>/ no longer exists
 
 # Entities to download (everything except works)
 ENTITIES=(

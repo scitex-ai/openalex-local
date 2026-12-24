@@ -24,7 +24,11 @@ classifiers = [
 keywords = ["openalex", "academic", "research", "abstracts", "semantic-search"]
 dependencies = [
     "click>=8.0",
-    "awscli>=1.0",
+    # NOT awscli: it is the `aws` command used only by the snapshot download
+    # scripts (scripts/database/*), never imported. As an unbounded base
+    # dependency it let resolvers pick awscli 1.11.18, which drags botocore
+    # down to 1.4.75 and breaks any boto3 in the same environment. It lives
+    # in the `download` extra with a modern floor.
     # The corpus lives in the fleet store. scitex-dev is a HARD dependency, not
     # an extra: host_store() is the only thing that resolves where that is, so
     # a bare install without it has no database at all rather than a degraded
@@ -36,6 +40,8 @@ dependencies = [
     # package that imports a module declares it -- an indirect dependency is
     # someone else's promise to keep.
     "psycopg[binary]>=3.1",
+    # Reads .scitex/openalex-local/config.yaml (backend selection).
+    "pyyaml>=6.0",
 ]
 
 [project.optional-dependencies]
@@ -51,6 +57,11 @@ dev = [
 ]
 mcp = [
     "fastmcp>=2.0.0",
+]
+download = [
+    # The `aws` CLI for `aws s3 sync` of the OpenAlex snapshot. Floor keeps
+    # resolvers off ancient releases that pin an incompatible botocore.
+    "awscli>=1.40",
 ]
 server = [
     # fastapi pulls starlette; the starlette bound must stay explicit.
@@ -70,7 +81,10 @@ docs = [
     "sphinx-autodoc-typehints>=1.25",
 ]
 all = [
-    "openalex-local[server,mcp,dev,docs]",
+    # Every public extra is a subset of `all` (PS-221), download included:
+    # `[all]` is the documented "everything" install. Consumers that must
+    # not pull awscli (e.g. the hub image) install the base or [server].
+    "openalex-local[server,mcp,dev,docs,download]",
 ]
 
 [project.scripts]
@@ -98,13 +112,11 @@ where = ["src"]
 openalex_local = ["_skills/**/*.md"]
 
 [tool.scitex_dev.audit]
-# contributor-assistant/github-action reads its PAT from the env var
-# PERSONAL_ACCESS_TOKEN; the repo secret of the same name (set 2026-03-11)
-# is the CLA-gate token. It is the per-action CLA convention (sibling of
-# the central-list CLA_PERSONAL_ACCESS_TOKEN exception), so it is exempt
-# from the OPENALEX_LOCAL_ per-package prefix (PS-168).
+# PS-168: CLA_LEDGER_APP_PRIVATE_KEY is the organization secret of the CLA
+# ledger GitHub App. It is shared with every repository that calls the
+# org CLA workflow, so it carries no per-package prefix.
 ps168_secret_exceptions = [
-    "PERSONAL_ACCESS_TOKEN",
+    "CLA_LEDGER_APP_PRIVATE_KEY",
 ]
 
 [tool.pytest.ini_options]

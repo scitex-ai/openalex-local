@@ -1,21 +1,39 @@
 #!/usr/bin/env python3
-"""Public API for incremental corpus updates."""
+"""Incremental corpus update for openalex_local.
+
+Thin wrapper around the packaged differential-update logic
+(:mod:`openalex_local._core._differential_update`). Delta-syncs the OpenAlex S3
+snapshot directories newer than the recorded ``last_sync_date`` and upserts
+them into the corpus.
+
+The heavy lifting is NOT reimplemented here — this module only resolves the
+target and forwards to ``differential_update`` so the CLI (``openalex-local db
+update``) and the Python API (``openalex_local.update``) share one code path.
+
+WHERE IT WRITES is the configured postgresql corpus
+(``_core.target.resolve_target``). There is no default server and no
+first-run fallback: without an explicit DSN this fails and says so.
+"""
 
 import importlib.util as _importlib_util
 import os as _os
 from pathlib import Path as _Path
 from typing import Optional as _Optional
 
-from .config import get_dsn as _get_dsn
+from .config import Config as _Config
+from .target import resolve_target as _resolve_target
 
 __all__ = ["update"]
 
+# Repo root: <repo>/src/openalex_local/_core/update.py -> parents[3].
 _REPO_ROOT = _Path(__file__).resolve().parents[3]
+# Env override — lets callers (and tests) point at an alternate script
+# that exposes the same ``differential_update`` entry point.
 _SCRIPT_ENV_VAR = "OPENALEX_LOCAL_DIFFERENTIAL_UPDATE_SCRIPT"
 
 
 def _load_differential_update():
-    """Load the packaged updater or a caller's script override."""
+    """Load the packaged updater, or the caller's script override."""
     env_path = _os.environ.get(_SCRIPT_ENV_VAR)
     if not env_path:
         from ._differential_update import differential_update
@@ -35,8 +53,21 @@ def _load_differential_update():
 
 
 def _resolve_dsn(dsn: _Optional[str]) -> str:
-    """The corpus to update: the caller's explicit choice, or this host's."""
-    return dsn if dsn else _get_dsn()
+    """The corpus to update: the caller's explicit choice, or this host's.
+
+    PostgreSQL only. An in-place delta update is the 0.8 path; for a
+    quarterly release (about 94% of records change) build the release beside
+    the served corpus instead: ``openalex-local db build`` + ``db promote``,
+    which works on both backends.
+    """
+    target = _resolve_target(location=dsn) if dsn else _Config.get_target()
+    if not target.is_postgresql:
+        raise RuntimeError(
+            "`db update` (in-place delta) supports the postgresql backend only. "
+            "For sqlite, build the new release side by side: "
+            "`openalex-local db build <snapshot>` then `openalex-local db promote <release> --yes`."
+        )
+    return target.location
 
 
 def update(
@@ -54,9 +85,8 @@ def update(
     Parameters
     ----------
     dsn : str, optional
-        PostgreSQL connection string override. Defaults to the corpus
-        ``scitex_dev.store.host_store`` resolves for this host, which
-        ``SCITEX_STORE_DSN`` moves.
+        PostgreSQL connection string override. Defaults to the configured
+        ``OPENALEX_LOCAL_PG_DSN`` / ``postgresql_dsn:`` (required).
     since : str, optional
         Override start date (``YYYY-MM-DD``). Defaults to the recorded
         ``last_sync_date``.
@@ -64,8 +94,8 @@ def update(
         Preview only — list what would be downloaded without writing.
     snapshot_dir : str, optional
         Snapshot works directory. Defaults to
-        ``<repo>/data/snapshot/works`` in a checkout and the package runtime
-        directory in a wheel installation.
+        ``<repo>/data/snapshot/works`` in a checkout and to the package
+        runtime directory in a wheel installation.
 
     Returns
     -------

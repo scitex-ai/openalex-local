@@ -3,91 +3,83 @@
 # File: src/openalex_local/_core/config.py
 """Configuration for openalex_local.
 
-WHERE THE CORPUS LIVES IS NOT A SETTING THIS PACKAGE OWNS.
-:func:`scitex_dev.store.host_store` resolves it — ``SCITEX_STORE_DSN`` if the
-operator set one, otherwise this host's PostgreSQL — and that is the only
-resolution path. The package-local ``OPENALEX_LOCAL_DB`` variable and the
-four-entry ``DEFAULT_DB_PATHS`` search it drove are gone with it.
+WHICH CORPUS is resolved in exactly one place,
+:func:`openalex_local._core.target.resolve_target`: explicit value, then
+environment, then project and user ``config.yaml``, then the default
+(SQLite at ``<runtime>/openalex.db``). The PostgreSQL backend has no
+default DSN: without one it raises ``MissingDsnError``.
 
-They are gone rather than deprecated because a second resolver is not a
-convenience, it is a disagreement waiting to happen: the search list found
-whichever half-built file happened to exist in the current working directory,
-so the same command answered differently depending on where it was run, and
-nothing in the output said which database had answered.
+This module only caches that answer per process and holds the access mode
+(direct database vs HTTP relay).
 """
 
 import os as _os
 from typing import Optional as _Optional
 
-from scitex_dev.store import StoreTarget as _StoreTarget
-from scitex_dev.store import host_store as _host_store
+from .target import CorpusTarget as _CorpusTarget
+from .target import resolve_target as _resolve_target
 
 #: The package short name the store primitive keys runtime state on.
 PKG = "openalex_local"
 
-#: The corpus store's name within this package. A package may hold several
-#: (see :mod:`._state` for the metadata one); naming them keeps two record
-#: kinds from colliding in one table namespace.
+#: The corpus store's name within this package (PostgreSQL default DSN).
 CORPUS_STORE = "corpus"
 
 DEFAULT_PORT = 31292
 DEFAULT_HOST = "0.0.0.0"
 
-_POSTGRES_SCHEMES = ("postgresql://", "postgres://")
 
-
-def corpus_target() -> _StoreTarget:
-    """The resolved pointer to this host's corpus.
-
-    Returns a :class:`~scitex_dev.store.StoreTarget` rather than a string so
-    the answer can be logged and compared without re-deriving it — and so it
-    cannot be handed to a filesystem API by accident.
-    """
-    return _host_store(pkg=PKG, name=CORPUS_STORE)
+def corpus_target() -> _CorpusTarget:
+    """The resolved corpus for this process (backend, location, schema)."""
+    return Config.get_target()
 
 
 def get_dsn() -> str:
-    """The corpus connection string for this host."""
-    return corpus_target().dsn
+    """The corpus location: a SQLite path or a PostgreSQL DSN."""
+    return Config.get_target().location
 
 
 class Config:
     """Configuration container."""
 
-    _dsn: _Optional[str] = None
+    _target: _Optional[_CorpusTarget] = None
     _api_url: _Optional[str] = None
     _mode: str = "auto"  # "auto", "db", or "http"
 
     @classmethod
+    def get_target(cls) -> _CorpusTarget:
+        if cls._target is None:
+            cls._target = _resolve_target()
+        return cls._target
+
+    @classmethod
+    def target_for(cls, location: str) -> _CorpusTarget:
+        """Resolve an explicit path-or-DSN (schema still from config)."""
+        return _resolve_target(location=location)
+
+    @classmethod
+    def set_target(cls, target: _CorpusTarget) -> None:
+        cls._target = target
+        cls._mode = "db"
+
+    @classmethod
     def get_dsn(cls) -> str:
-        if cls._dsn is None:
-            cls._dsn = get_dsn()
-        return cls._dsn
+        return cls.get_target().location
 
     @classmethod
     def set_dsn(cls, dsn: str) -> None:
         """Point this process at an explicit corpus, and switch to db mode.
 
-        Refuses anything that is not a PostgreSQL DSN. A path used to be
-        accepted here and meant a file; accepting one now would silently
-        select a database that does not exist rather than saying so.
+        Accepts a PostgreSQL DSN (``postgresql://...``, selects the
+        postgresql backend) or a filesystem path (selects sqlite).
         """
         if not dsn or not str(dsn).strip():
             raise ValueError(
-                "empty corpus DSN. Pass a PostgreSQL connection string "
-                "(postgresql://user@host:55432/scitex), or leave it unset "
-                "and let SCITEX_STORE_DSN / this host's store decide."
+                "empty corpus location. Pass a SQLite file path or a "
+                "PostgreSQL connection string, or leave it unset and let "
+                "the config decide (OPENALEX_LOCAL_BACKEND etc.)."
             )
-        value = str(dsn).strip()
-        if not value.lower().startswith(_POSTGRES_SCHEMES):
-            raise ValueError(
-                f"{value!r} is not a PostgreSQL DSN. It must start with "
-                "'postgresql://' or 'postgres://'. The corpus lives in "
-                "PostgreSQL; a filesystem path names no database this "
-                "package can open."
-            )
-        cls._dsn = value
-        cls._mode = "db"
+        cls.set_target(cls.target_for(str(dsn).strip()))
 
     @classmethod
     def get_api_url(cls) -> str:
@@ -139,7 +131,7 @@ class Config:
 
     @classmethod
     def reset(cls) -> None:
-        cls._dsn = None
+        cls._target = None
         cls._api_url = None
         cls._mode = "auto"
 

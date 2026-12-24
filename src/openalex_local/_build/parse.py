@@ -1,16 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Shared helpers for OpenAlex corpus build and update scripts.
+# File: src/openalex_local/_build/parse.py
+"""Turn one OpenAlex snapshot work record into a corpus row.
 
-Two kinds of thing live here: the parsers that turn a snapshot record into a
-row, and the one function every build step uses to reach the corpus.
-
-THE ADDRESS IS NOT AN ARGUMENT. ``resolve_dsn`` asks
-:func:`scitex_dev.store.host_store`, which is the fleet's single resolver, and
-every script's ``--dsn`` flag only overrides it for that one run. No script
-builds a connection string, and none of them accept a filesystem path any
-more: a path selected a private file, and a private file is how two hosts came
-to hold two different corpora that both reported success.
+Shared by every build path and both backends, so a SQLite build and a
+PostgreSQL build of the same snapshot hold identical rows. The returned keys
+are exactly :data:`openalex_local._build.schema.WORKS_COLUMNS`.
 """
 
 from __future__ import annotations
@@ -19,40 +14,23 @@ import json
 from typing import Any, Dict, List, Optional
 
 __all__ = [
-    "connect",
     "extract_authors",
     "extract_concepts",
     "extract_topics",
+    "normalize_work_id",
     "parse_work",
     "reconstruct_abstract",
-    "resolve_dsn",
 ]
 
-
-def resolve_dsn(override: Optional[str] = None) -> str:
-    """The corpus DSN for this run.
-
-    ``override`` is a command line's ``--dsn``; without one the host store
-    decides, which ``SCITEX_STORE_DSN`` moves.
-    """
-    if override:
-        return override
-    from scitex_dev.store import host_store
-
-    return host_store(pkg="openalex_local", name="corpus").dsn
+_OPENALEX_PREFIX = "https://openalex.org/"
 
 
-def connect(dsn: Optional[str] = None, *, autocommit: bool = False):
-    """Open a connection to the corpus.
-
-    ``autocommit=False`` by default because the build steps batch: they insert
-    thousands of rows and then commit once, and a per-statement transaction
-    would multiply the write cost of a 284M-row build by the number of rows.
-    Steps that only run DDL pass ``autocommit=True``.
-    """
-    import psycopg
-
-    return psycopg.connect(resolve_dsn(dsn), autocommit=autocommit)
+def normalize_work_id(value: str) -> str:
+    """``https://openalex.org/W123`` / ``w123`` -> ``W123``."""
+    text = str(value or "").strip()
+    if text.lower().startswith(_OPENALEX_PREFIX):
+        text = text[len(_OPENALEX_PREFIX):]
+    return text.upper()
 
 
 def reconstruct_abstract(inverted_index: Optional[Dict[str, List[int]]]) -> Optional[str]:

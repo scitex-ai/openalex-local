@@ -14,8 +14,9 @@ pip install openalex-local
 ```
 
 Pulls `click>=8.0` and `awscli>=1.0` (for downloading the OpenAlex
-snapshot from S3). The 284M-row corpus is built separately, into the
-PostgreSQL store this host resolves to.
+snapshot from S3). The corpus is built separately (`openalex-local db
+build`), into a SQLite file (default) or a PostgreSQL schema; see
+10_database-setup.md.
 
 ## Optional extras
 

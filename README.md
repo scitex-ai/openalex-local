@@ -51,7 +51,8 @@ JCR 2024 (r = 0.96, n = 17,042 journals).
                │ snapshot import
                ▼
        ┌─────────────────────┐
-       │ corpus (PostgreSQL) │
+       │ corpus: SQLite file │
+       │  or PostgreSQL      │
        │ + full-text index   │
        │ + semantic embeds   │
        └────────┬────────────┘
@@ -64,9 +65,12 @@ JCR 2024 (r = 0.96, n = 17,042 journals).
    └──────────────────────────────────────┘
 ```
 
-The corpus lives in the host's PostgreSQL; openalex-local is a thin
-facade over it plus an embedding index. No calls to openalex.org
-during queries.
+The corpus lives in a single SQLite file (the default, for one user)
+or in a PostgreSQL schema (what SciTeX's own deployment uses); lookup,
+search, `/info` and `/health` behave the same on both. Select it with
+`OPENALEX_LOCAL_BACKEND=sqlite|postgresql` or `backend:` in
+`.scitex/openalex-local/config.yaml`. No calls to openalex.org during
+queries.
 
 <details>
 <summary><strong>Why OpenAlex Local?</strong></summary>
@@ -98,20 +102,23 @@ git clone https://github.com/ywatanabe1989/openalex-local
 cd openalex-local && make install
 ```
 
-Database setup (~300 GB, ~1-2 days to build):
+Database setup (one quarterly release: ~675 GB download, built beside
+the served corpus, then switched atomically):
 ```bash
-# Check system status
-make status
-
-# 1. Download OpenAlex Works snapshot (~300GB)
-make download-screen  # runs in background
-
-# 2. Build the corpus
-make build-db
-
-# 3. Build the full-text index
-make build-fts
+openalex-local db download /data/openalex/snapshots/2026-10-14
+openalex-local db build    /data/openalex/snapshots/2026-10-14
+openalex-local db promote 2026-10-14 --yes     # keeps the old one for rollback
+openalex-local db rollback --yes               # if needed
 ```
+
+Backend (default `sqlite`, one file under `~/.scitex/openalex-local/runtime/`):
+```yaml
+# .scitex/openalex-local/config.yaml  (or OPENALEX_LOCAL_BACKEND / _SQLITE_PATH / _PG_DSN / _PG_SCHEMA)
+backend: postgresql
+postgresql_dsn: postgresql://reader@db-host:5432/scitex
+postgresql_schema: openalex
+```
+`/info` reports the backend, the OpenAlex release date and the record counts.
 
 </details>
 
@@ -219,7 +226,7 @@ Local MCP client configuration:
       "command": "openalex-local",
       "args": ["mcp", "start"],
       "env": {
-        "SCITEX_STORE_DSN": "postgresql://user@host:55432/scitex"
+        "OPENALEX_LOCAL_SQLITE_PATH": "/data/openalex/openalex.db"
       }
     }
   }
@@ -350,6 +357,7 @@ Updated monthly from their [snapshot](https://docs.openalex.org/download-all-dat
 ```bash
 pip install openalex-local              # core
 pip install openalex-local[mcp]         # + MCP server
+pip install openalex-local[download]    # + aws CLI for snapshot downloads
 ```
 
 ## 4 Interfaces

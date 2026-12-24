@@ -12,11 +12,11 @@ Usage:
     python 10_differential_update.py --dry-run
 
 Steps:
-    1. Read the last sync date from the build-metadata store
+    1. Read the last sync date from the corpus's own metadata
     2. List S3 directories with updated_date > last sync
     3. Download only those directories (aws s3 sync with --include filter)
     4. Parse and upsert records (INSERT ... ON CONFLICT DO UPDATE)
-    5. Record the new last_sync_date
+    5. Record the new last_sync_date, only once every partition is ingested
 """
 
 import gzip
@@ -30,14 +30,17 @@ from typing import List, Optional
 
 import scitex_logging
 
-from ._build_helpers import connect, parse_work
-from ._schema import (
+from .._build.parse import parse_work
+from .._build.postgres_connection import connect, postgres_target
+from .._build.schema_postgres import (
     FTS_INDEX_DDL,
     WORKS_COLUMNS,
     WORKS_DDL,
     WORKS_INDEXES_DDL,
     search_vector_expression,
 )
+from .db import Database
+from .state import get_metadata, set_metadata
 
 # OpenAlex restructured the snapshot in 2026: works moved from
 # s3://openalex/data/works/ to s3://openalex/data/jsonl/works/ (updated_date=
@@ -49,18 +52,25 @@ OPENALEX_S3_BASE = os.environ.get(
 logger = scitex_logging.getLogger(__name__)
 
 
-def get_last_sync_date() -> Optional[str]:
-    """Read the date of the last completed update."""
-    from openalex_local._core.state import get_metadata
+def get_last_sync_date(dsn: Optional[str] = None) -> Optional[str]:
+    """Read the date of the last completed update from the corpus at ``dsn``."""
+    with Database(target=postgres_target(dsn)) as db:
+        return get_metadata("last_sync_date", db=db)
 
-    return get_metadata("last_sync_date")
 
+def record_completed_update(dsn: str, sync_date: str, records: int) -> None:
+    """Record a completed update in the corpus it was written to.
 
-def set_last_sync_date(date_str: str) -> None:
-    """Record the last sync date in the build-metadata store."""
-    from openalex_local._core.state import set_metadata
-
-    set_metadata("last_sync_date", date_str)
+    The metadata lives inside each corpus, so it is addressed by the same
+    ``dsn`` as the rows: a ``--dsn`` override must not read or move the sync
+    date of the configured corpus. The sync date is written last.
+    """
+    with Database(target=postgres_target(dsn), readonly=False) as db:
+        set_metadata(
+            "last_update_completed", time.strftime("%Y-%m-%d %H:%M:%S"), db=db
+        )
+        set_metadata("last_update_records", str(records), db=db)
+        set_metadata("last_sync_date", sync_date, db=db)
 
 
 def list_s3_updated_dates(since: Optional[str] = None) -> List[str]:
@@ -235,7 +245,7 @@ def differential_update(
         Statistics: dates_processed, records_upserted, elapsed_seconds.
     """
     if since is None:
-        since = get_last_sync_date()
+        since = get_last_sync_date(dsn)
         if since:
             logger.info(f"Last sync date: {since}")
 
@@ -310,11 +320,7 @@ def differential_update(
                 cursor.execute(FTS_INDEX_DDL)
             conn.commit()
 
-    from openalex_local._core.state import set_metadata
-
-    set_metadata("last_update_completed", time.strftime("%Y-%m-%d %H:%M:%S"))
-    set_metadata("last_update_records", str(total_upserted))
-    set_last_sync_date(new_dates[-1])
+    record_completed_update(dsn, new_dates[-1], total_upserted)
     logger.info(f"Updated last_sync_date to {new_dates[-1]}")
 
     elapsed = time.time() - start_time

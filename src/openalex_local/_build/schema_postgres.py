@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""The corpus schema, declared once.
+# File: src/openalex_local/_build/schema_postgres.py
+"""The PostgreSQL corpus schema, declared once.
 
 Every build step and the test-corpus builder read their DDL from here. They
 used to each carry their own copy, which is how ``works.is_oa`` came to be an
@@ -8,10 +9,10 @@ integer in one file and a flag in another, and how the test corpus ended up
 without the columns the real one has — a suite that passes against a schema
 nothing else builds is measuring its own fixture.
 
-POSTGRESQL, AND ONLY POSTGRESQL. There is no engine parameter here and no
-dialect switch. The address of the server is not this module's business
-either: :func:`scitex_dev.store.host_store` resolves that, and a build script
-asks it rather than accepting a path.
+The SQLite schema is its sibling, :mod:`.schema_sqlite`; both declare the
+same ``works`` columns (:data:`WORKS_COLUMNS`), so the two backends hold
+identical rows. Connections set ``search_path`` to the target schema, so the
+DDL here is unqualified.
 
 FULL-TEXT SEARCH IS A COLUMN, NOT A TABLE
 -----------------------------------------

@@ -17,8 +17,12 @@ PYTHON := python3
 # never touches the database should not pay for a Python start-up, and a
 # machine without scitex-dev installed should still be able to run
 # `make help`.
-CORPUS_DSN = $(shell $(PYTHON) -c 'from scitex_dev.store import host_store; print(host_store(pkg="openalex_local", name="corpus").dsn)' 2>/dev/null)
-PSQL = psql "$(CORPUS_DSN)" -tAX
+# The configured postgresql corpus only (OPENALEX_LOCAL_PG_DSN / config).
+# Empty for the sqlite backend or when no DSN is configured: there is NO
+# default server, so these targets never reach the fleet store by accident.
+CORPUS_DSN = $(shell $(PYTHON) -c 'from openalex_local._core.target import resolve_target as r; t = r(); print(t.location if t.is_postgresql else "")' 2>/dev/null)
+CORPUS_SCHEMA = $(shell $(PYTHON) -c 'from openalex_local._core.target import resolve_target as r; t = r(); print(t.schema if t.is_postgresql else "")' 2>/dev/null)
+PSQL = PGOPTIONS="-csearch_path=$(CORPUS_SCHEMA)" psql "$(CORPUS_DSN)" -tAX
 SNAPSHOT_DIR := $(PROJECT_ROOT)/data/snapshot/works
 
 .PHONY: help status check install dev test \
@@ -287,7 +291,7 @@ clean: ## Clean build artifacts
 
 db-info: ## Show corpus schema and stats
 	@if [ -z "$(CORPUS_DSN)" ]; then \
-		echo "Corpus address unresolved (is scitex-dev installed?)"; \
+		echo "No postgresql corpus configured (set OPENALEX_LOCAL_BACKEND=postgresql and OPENALEX_LOCAL_PG_DSN)"; \
 	elif [ "$$($(PSQL) -c "SELECT to_regclass('works') IS NOT NULL;")" != "t" ]; then \
 		echo "No works table at $(CORPUS_DSN)"; \
 		echo "Run: make build-db"; \
@@ -310,7 +314,7 @@ db-info: ## Show corpus schema and stats
 
 db-stats: ## Show detailed corpus statistics
 	@if [ -z "$(CORPUS_DSN)" ]; then \
-		echo "Corpus address unresolved (is scitex-dev installed?)"; \
+		echo "No postgresql corpus configured (set OPENALEX_LOCAL_BACKEND=postgresql and OPENALEX_LOCAL_PG_DSN)"; \
 	elif [ "$$($(PSQL) -c "SELECT to_regclass('works') IS NOT NULL;")" != "t" ]; then \
 		echo "No works table. Run: make build-db"; \
 	else \
@@ -327,8 +331,8 @@ db-stats: ## Show detailed corpus statistics
 		echo ""; \
 		echo "Build counters:"; \
 		echo "─────────────────────────────────────────"; \
-		$(PYTHON) -c "from openalex_local._core.state import metadata_store; \
-			[print(r.values['key'], '=', r.values['value']) for r in metadata_store().rows()]" \
+		$(PYTHON) -c "from openalex_local._core.state import read_all; \
+			[print(k, '=', v) for k, v in sorted(read_all().items())]" \
 			2>/dev/null || echo "  (no counters recorded)"; \
 		echo ""; \
 		echo "Sample search test:"; \
@@ -337,7 +341,7 @@ db-stats: ## Show detailed corpus statistics
 
 db-search: ## Test search (usage: make db-search Q="your query")
 	@if [ -z "$(CORPUS_DSN)" ]; then \
-		echo "Corpus address unresolved (is scitex-dev installed?)"; \
+		echo "No postgresql corpus configured (set OPENALEX_LOCAL_BACKEND=postgresql and OPENALEX_LOCAL_PG_DSN)"; \
 	else \
 		$(PSQL) -c "SELECT openalex_id, year, substr(title, 1, 60) FROM works WHERE search_vector @@ websearch_to_tsquery('english', '$(Q)') ORDER BY id LIMIT 10;"; \
 	fi
