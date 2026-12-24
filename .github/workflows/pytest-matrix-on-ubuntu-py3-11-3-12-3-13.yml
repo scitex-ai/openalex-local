@@ -31,6 +31,9 @@ jobs:
       # Disposable cluster for the backend-parity and promote tests. Only this
       # variable is read for that purpose, never SCITEX_STORE_DSN.
       OPENALEX_LOCAL_TEST_PG_DSN: postgresql://postgres:postgres@localhost:5432/postgres
+      # scitex-dev's own test helpers take a disposable database only from this
+      # name; without it their tests are skipped silently.
+      SCITEX_TEST_PG_DSN: postgresql://postgres:postgres@localhost:5432/postgres
     services:
       postgres:
         image: postgres:16
