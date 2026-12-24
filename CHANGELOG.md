@@ -55,6 +55,13 @@ PostgreSQL. This reverses the 0.8.0 "PostgreSQL only" rule for the corpus.
   partitions). A COPY-based loader may be several times faster; to be
   measured on a full release before switching.
 
+### Fixed
+
+- Running the tests no longer writes a `.pth` file into the site-packages of the
+  environment. That file stayed there afterwards, and every start of Python printed
+  an error where `coverage` was not installed. Child processes are now measured by
+  coverage's own setting in `pyproject.toml`.
+
 ## [0.8.0]
 
 **Breaking.** The corpus moved to PostgreSQL and the package-local database
