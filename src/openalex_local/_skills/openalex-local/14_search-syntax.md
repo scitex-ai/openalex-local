@@ -8,9 +8,10 @@ tags: [openalex-local-search-syntax, openalex-local]
 
 # Search Syntax
 
-Uses PostgreSQL full-text search across 284M+ works.
-Queries are parsed with `websearch_to_tsquery`, so the syntax is
-the one web search engines use.
+Full-text search over titles and abstracts, with the syntax web search
+engines use, on both backends: PostgreSQL parses it with
+`websearch_to_tsquery`; SQLite translates it to an FTS5 query. PostgreSQL
+drops English stop words ("the", "of"); SQLite does not.
 
 ```python
 # Simple terms

@@ -10,12 +10,9 @@ The heavy lifting is NOT reimplemented here — this module only resolves the
 target and forwards to ``differential_update`` so the CLI (``openalex-local db
 update``) and the Python API (``openalex_local.update``) share one code path.
 
-WHERE IT WRITES is resolved by ``scitex_dev.store.host_store``. There is no
-first-run fallback to a repo-local file any more: that fallback existed to
-create a database where none was found, and it is exactly the behaviour that
-let an update quietly build a second, private corpus in whatever directory the
-timer happened to start in. If the store is unreachable this now fails and
-says so.
+WHERE IT WRITES is the configured postgresql corpus
+(``_core.target.resolve_target``). There is no default server and no
+first-run fallback: without an explicit DSN this fails and says so.
 """
 
 import importlib.util as _importlib_util
@@ -23,7 +20,8 @@ import os as _os
 from pathlib import Path as _Path
 from typing import Optional as _Optional
 
-from .config import get_dsn as _get_dsn
+from .config import Config as _Config
+from .target import resolve_target as _resolve_target
 
 __all__ = ["update"]
 
@@ -65,8 +63,21 @@ def _load_differential_update():
 
 
 def _resolve_dsn(dsn: _Optional[str]) -> str:
-    """The corpus to update: the caller's explicit choice, or this host's."""
-    return dsn if dsn else _get_dsn()
+    """The corpus to update: the caller's explicit choice, or this host's.
+
+    PostgreSQL only. An in-place delta update is the 0.8 path; for a
+    quarterly release (about 94% of records change) build the release beside
+    the served corpus instead: ``openalex-local db build`` + ``db promote``,
+    which works on both backends.
+    """
+    target = _resolve_target(location=dsn) if dsn else _Config.get_target()
+    if not target.is_postgresql:
+        raise RuntimeError(
+            "`db update` (in-place delta) supports the postgresql backend only. "
+            "For sqlite, build the new release side by side: "
+            "`openalex-local db build <snapshot>` then `openalex-local db promote <release> --yes`."
+        )
+    return target.location
 
 
 def update(
@@ -84,9 +95,8 @@ def update(
     Parameters
     ----------
     dsn : str, optional
-        PostgreSQL connection string override. Defaults to the corpus
-        ``scitex_dev.store.host_store`` resolves for this host, which
-        ``SCITEX_STORE_DSN`` moves.
+        PostgreSQL connection string override. Defaults to the configured
+        ``OPENALEX_LOCAL_PG_DSN`` / ``postgresql_dsn:`` (required).
     since : str, optional
         Override start date (``YYYY-MM-DD``). Defaults to the recorded
         ``last_sync_date``.

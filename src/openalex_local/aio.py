@@ -104,25 +104,16 @@ def _exists_sync(id_or_doi: str) -> bool:
 
 def _info_sync() -> dict:
     """Synchronous info with thread-local database."""
+    from ._core.status_report import corpus_info
+
     db = _get_thread_db()
-
-    row = db.fetchone("SELECT COUNT(*) as count FROM works")
-    work_count = row["count"] if row else 0
-
-    try:
-        row = db.fetchone(
-            "SELECT COUNT(*) as count FROM works WHERE search_vector IS NOT NULL"
-        )
-        fts_count = row["count"] if row else 0
-    except Exception:
-        fts_count = 0
-
+    report = corpus_info(db)
     return {
         "status": "ok",
         "mode": "db",
-        "dsn": db.dsn,
-        "work_count": work_count,
-        "fts_indexed": fts_count,
+        "dsn": report["database"],
+        **report,
+        "work_count": report["total_works"] or 0,
     }
 
 

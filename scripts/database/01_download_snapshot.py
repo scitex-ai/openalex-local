@@ -21,14 +21,14 @@ import subprocess
 import sys
 from pathlib import Path
 
-OPENALEX_S3_BASE = "s3://openalex/data"
-DEFAULT_OUTPUT_DIR = Path("/home/ywatanabe/proj/openalex-local/data/snapshot")
+OPENALEX_S3_BASE = "s3://openalex/data/jsonl"  # 2026 layout: s3://openalex/data/<entity>/ no longer exists
+DEFAULT_OUTPUT_DIR = Path(__file__).resolve().parents[2] / "data" / "snapshot"
 
 
 def download_manifest(entity: str, output_dir: Path) -> Path:
     """Download manifest file for entity."""
-    manifest_url = f"{OPENALEX_S3_BASE}/{entity}/manifest"
-    manifest_path = output_dir / entity / "manifest"
+    manifest_url = f"{OPENALEX_S3_BASE}/{entity}/manifest.json"
+    manifest_path = output_dir / entity / "manifest.json"
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
 
     print(f"Downloading manifest for {entity}...")

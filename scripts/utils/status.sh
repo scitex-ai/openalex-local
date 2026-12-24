@@ -20,7 +20,8 @@ LOG_DIR="${PROJECT_ROOT}/logs"
 # The corpus address is resolved by the fleet's store primitive, never built
 # here. An empty CORPUS_DSN means the resolver could not answer, which is a
 # different thing from "the corpus is empty" and is reported as such below.
-CORPUS_DSN="$(python3 -c 'from scitex_dev.store import host_store; print(host_store(pkg="openalex_local", name="corpus").dsn)' 2>/dev/null || true)"
+# Configured postgresql corpus only; no default server (never the fleet store).
+CORPUS_DSN="$(python3 -c 'from openalex_local._core.target import resolve_target as r; t = r(); print(t.location if t.is_postgresql else "")' 2>/dev/null || true)"
 
 # One helper, so every probe below asks the same way. -tAX gives bare,
 # unaligned, single-column output: anything else and the value carries
@@ -254,7 +255,7 @@ header "DATABASE"
 
 if [[ -z "$CORPUS_DSN" ]]; then
     echo -e "${YELLOW}${WARN}${NC} Corpus address unresolved"
-    echo -e "    ${DIM}scitex_dev.store.host_store could not answer; is scitex-dev installed?${NC}"
+    echo -e "    ${DIM}no postgresql corpus configured (OPENALEX_LOCAL_PG_DSN); sqlite: see openalex-local db list${NC}"
 elif ! command -v psql &>/dev/null; then
     echo -e "${YELLOW}${WARN}${NC} psql not installed — cannot query the corpus"
     echo -e "    ${DIM}Address: $CORPUS_DSN${NC}"
