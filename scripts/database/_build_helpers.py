@@ -18,14 +18,16 @@ and sets ``search_path`` to that schema, so a script writes beside the
 
 from __future__ import annotations
 
-from typing import Optional
-
 from openalex_local._build.parse import (  # noqa: F401  (re-exported)
     extract_authors,
     extract_concepts,
     extract_topics,
     parse_work,
     reconstruct_abstract,
+)
+from openalex_local._build.postgres_connection import (  # noqa: F401  (re-exported)
+    connect,
+    resolve_dsn,
 )
 
 __all__ = [
@@ -37,34 +39,5 @@ __all__ = [
     "reconstruct_abstract",
     "resolve_dsn",
 ]
-
-
-def _pg_target(override: Optional[str] = None):
-    from openalex_local._core.target import resolve_target
-
-    return resolve_target(backend="postgresql", location=override)
-
-
-def resolve_dsn(override: Optional[str] = None) -> str:
-    """The corpus DSN for this run (``--dsn`` wins over the config)."""
-    return _pg_target(override).location
-
-
-def connect(dsn: Optional[str] = None, *, autocommit: bool = False):
-    """Open a connection to the corpus schema.
-
-    ``autocommit=False`` by default because the build steps batch: they insert
-    thousands of rows and then commit once. Steps that only run DDL pass
-    ``autocommit=True``.
-    """
-    import psycopg
-
-    target = _pg_target(dsn)
-    conn = psycopg.connect(target.location, autocommit=autocommit)
-    conn.execute(f"SET search_path TO {target.schema}")
-    if not autocommit:
-        conn.commit()
-    return conn
-
 
 # EOF
