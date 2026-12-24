@@ -57,6 +57,9 @@ PostgreSQL. This reverses the 0.8.0 "PostgreSQL only" rule for the corpus.
 
 ### Fixed
 
+- The release job runs on every runner. Before, it stopped on all runners outside the
+  university cluster, because it made its scratch folder under `/data/gpfs`. It now
+  uses the folder of the job and checks the image against its known digest.
 - Running the tests no longer writes a `.pth` file into the site-packages of the
   environment. That file stayed there afterwards, and every start of Python printed
   an error where `coverage` was not installed. Child processes are now measured by
