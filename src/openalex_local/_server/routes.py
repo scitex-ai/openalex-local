@@ -14,7 +14,7 @@ except ImportError:  # fastapi/pydantic absent — this module is imported only
     Query = None  # type: ignore[assignment]
     BaseModel = object  # type: ignore[assignment]
 
-from .._core import fts
+from .._core import fts, titles
 from .._core.db import get_db
 from .._core.models import Work
 
@@ -53,6 +53,14 @@ class SearchResponse(BaseModel):
     #: The year bounds, sent back so that a client can tell they were used.
     year_from: Optional[int] = None
     year_to: Optional[int] = None
+    results: List[WorkResponse]
+
+
+class TitleResponse(BaseModel):
+    """Works that share one exact title."""
+
+    title: str
+    returned: int
     results: List[WorkResponse]
 
 
@@ -131,6 +139,25 @@ def search_works(
         year_from=year_from,
         year_to=year_to,
         results=[_work_to_response(w) for w in results.works],
+    )
+
+
+@router.get("/titles", response_model=TitleResponse)
+def find_by_title(
+    title: str = Query(..., description="The whole title"),
+    limit: int = Query(10, ge=1, le=100, description="Max results"),
+):
+    """
+    Works whose whole title is this one, without case and punctuation.
+
+    Examples:
+        /titles?title=The Protein Data Bank
+    """
+    found = titles.find_by_title(title, limit)
+    return TitleResponse(
+        title=title,
+        returned=len(found),
+        results=[_work_to_response(work) for work in found],
     )
 
 

@@ -87,6 +87,7 @@ WORKS_COLUMNS = (
     "referenced_works_json",
     "ref_count",
     "raw_json",
+    "title_hash",
 )
 
 WORKS_DDL = """
@@ -122,6 +123,8 @@ CREATE TABLE IF NOT EXISTS works (
     -- of one fact is how a filter comes to read the column nobody fills.
     ref_count INTEGER,
     raw_json TEXT,
+    -- Hash of the title without case and punctuation (_core/title_key.py).
+    title_hash BIGINT,
     search_vector TSVECTOR,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -136,6 +139,9 @@ CREATE INDEX IF NOT EXISTS idx_works_type ON works(type);
 CREATE INDEX IF NOT EXISTS idx_works_language ON works(language);
 CREATE INDEX IF NOT EXISTS idx_works_cited_by_count ON works(cited_by_count);
 CREATE INDEX IF NOT EXISTS idx_works_is_oa ON works(is_oa);
+-- With id: thousands of works share a title ("Editorial"), and a page of them
+-- is read in this order.
+CREATE INDEX IF NOT EXISTS idx_works_title_hash ON works(title_hash, id);
 """
 
 #: GIN, not the default B-tree: a B-tree cannot answer ``@@`` at all, and the

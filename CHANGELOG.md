@@ -7,6 +7,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- `find_by_title(title)` and `GET /titles` return the works with exactly this
+  title, without regard to case and punctuation, and a search lists such works
+  first. A new column `works.title_hash` with an index serves both; a corpus
+  built before it must be built again to use it. Until then `find_by_title`
+  compares the hits of a text search, and searches keep the plain order.
+
 - `search` and `count` take `year_from` and `year_to` (API, async API, HTTP
   `/works`, CLI `--year-from`/`--year-to`, MCP). A client asking an older server
   for a range of years gets a `ConnectionError`, not works of all years.

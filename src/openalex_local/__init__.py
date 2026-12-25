@@ -23,6 +23,7 @@ from ._core import (
     enrich,
     enrich_ids,
     exists,
+    find_by_title,
     get,
     get_many,
     get_mode,
@@ -46,6 +47,7 @@ __all__ = [
     # Core functions
     "search",
     "count",
+    "find_by_title",
     "get",
     "get_many",
     "exists",

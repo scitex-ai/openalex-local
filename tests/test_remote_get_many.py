@@ -108,3 +108,11 @@ def test_an_old_server_still_answers_without_year_bounds(old_relay):
     results = client.search("x")
     # Assert
     assert results.total == 0
+
+
+def test_an_exact_title_is_found_over_http(client):
+    # Arrange
+    # Act
+    works = client.find_by_title("place CELLS in the hippocampus")
+    # Assert
+    assert [work.openalex_id for work in works] == ["W4"]

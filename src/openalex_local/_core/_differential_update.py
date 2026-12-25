@@ -297,6 +297,11 @@ def differential_update(
     with closing(connect(dsn)) as conn:
         with conn.cursor() as cursor:
             cursor.execute(WORKS_DDL)
+            # A corpus from before this column: its old rows keep no hash, and it
+            # records no title_hash_version, so searches do not rely on them.
+            cursor.execute(
+                "ALTER TABLE works ADD COLUMN IF NOT EXISTS title_hash BIGINT"
+            )
             cursor.execute(WORKS_INDEXES_DDL)
         conn.commit()
 

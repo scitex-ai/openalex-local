@@ -70,6 +70,7 @@ def root():
             "health": "/health",
             "info": "/info",
             "search": "/works?q=<query>",
+            "find_by_title": "/titles?title=<whole title>",
             "get_by_id": "/works/{id_or_doi}",
             "batch": "/works/batch",
         },

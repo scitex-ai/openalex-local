@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS works (
     referenced_works_json TEXT,
     ref_count INTEGER,
     raw_json TEXT,
+    title_hash INTEGER,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 """
@@ -66,6 +67,7 @@ CREATE INDEX IF NOT EXISTS idx_works_type ON works(type);
 CREATE INDEX IF NOT EXISTS idx_works_language ON works(language);
 CREATE INDEX IF NOT EXISTS idx_works_cited_by_count ON works(cited_by_count);
 CREATE INDEX IF NOT EXISTS idx_works_is_oa ON works(is_oa);
+CREATE INDEX IF NOT EXISTS idx_works_title_hash ON works(title_hash, id);
 """
 
 FTS_DDL = """

@@ -28,6 +28,7 @@ from typing import Any
 from .._core.backends import backend_for
 from .._core.config import Config
 from .._core.target import CorpusTarget
+from .._core.title_key import TITLE_HASH_VERSION
 from .parse import parse_work
 from .snapshot import (
     S3_WORKS_URL,
@@ -217,6 +218,7 @@ def build_release(
             **counts,
             "records_read": writer.records_written(),
             "bad_lines": len(bad_lines),
+            "title_hash_version": TITLE_HASH_VERSION,
             "build_completed": _now(),
         }
         writer.write_meta(summary)
