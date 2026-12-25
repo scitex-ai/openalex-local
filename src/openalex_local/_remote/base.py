@@ -175,6 +175,21 @@ class RemoteClient:
             elapsed_ms=data.get("elapsed_ms", 0.0),
         )
 
+    def find_by_title(self, title: str, limit: int = 10) -> List[Work]:
+        """
+        Get the works whose whole title is ``title``.
+
+        Raises:
+            ConnectionError: the server is too old to look up titles
+        """
+        data = self._request("/titles", {"title": title, "limit": limit})
+        if data is None:  # 404: no title found is an empty list, not this
+            raise ConnectionError(
+                f"The server at {self.base_url} cannot look up titles. "
+                "Update openalex-local there."
+            )
+        return [_work_from_item(item) for item in data["results"]]
+
     def get(self, id_or_doi: str) -> Optional[Work]:
         """
         Get a work by OpenAlex ID or DOI.

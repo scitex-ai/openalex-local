@@ -15,7 +15,8 @@ Known difference: PostgreSQL's ``english`` configuration drops stop words
 nothing on PostgreSQL and literally on SQLite. Content-word queries return
 the same works on both (pinned by the parity tests).
 
-Results are ordered by ``works.id`` — LIMIT/OFFSET without an ORDER BY may
+Works whose whole title is the query come first, where the corpus has title
+hashes. The others are ordered by ``works.id`` — LIMIT/OFFSET without an ORDER BY may
 repeat or skip rows across pages.
 """
 
@@ -24,6 +25,8 @@ from typing import List, Optional
 
 from .db import Database, get_db
 from .models import SearchResult, Work
+from .title_key import title_hash, title_key
+from .titles import has_title_hashes
 
 __all__ = [
     "search",
@@ -32,6 +35,9 @@ __all__ = [
 ]
 
 from .backends.postgres import TEXT_SEARCH_CONFIG  # noqa: E402,F401 (re-export)
+
+#: At most this many works with exactly the searched title are listed first.
+_TITLES_FIRST = 100
 
 
 def _match(db: Database, query: str, year_from, year_to) -> "tuple[str, str, tuple]":
@@ -45,6 +51,19 @@ def _match(db: Database, query: str, year_from, year_to) -> "tuple[str, str, tup
             where += f" AND w.year {operator} %s"
             params += (int(year),)
     return source, where, params
+
+
+def _same_title(db: Database, query: str, source: str, where: str, params: tuple):
+    """The matches whose whole title is ``query``, at most ``_TITLES_FIRST``."""
+    wanted = title_hash(query)
+    if wanted is None or not has_title_hashes(db):
+        return []
+    rows = db.fetchall(
+        f"SELECT w.* FROM {source} WHERE {where} AND w.title_hash = %s "
+        "ORDER BY w.id LIMIT %s",
+        params + (wanted, _TITLES_FIRST),
+    )
+    return [row for row in rows if title_key(row["title"]) == title_key(query)]
 
 
 def search(
@@ -85,10 +104,16 @@ def search(
     )
     total = count_row["total"] if count_row else 0
 
-    rows = db.fetchall(
-        f"SELECT w.* FROM {source} WHERE {where} ORDER BY w.id LIMIT %s OFFSET %s",
-        params + (limit, offset),
-    )
+    first = _same_title(db, query, source, where, params) if total else []
+    rows = first[offset : offset + limit]
+    if first:
+        where += f" AND w.id NOT IN ({', '.join(['%s'] * len(first))})"
+        params += tuple(row["id"] for row in first)
+    if total and len(rows) < limit:
+        rows += db.fetchall(
+            f"SELECT w.* FROM {source} WHERE {where} ORDER BY w.id LIMIT %s OFFSET %s",
+            params + (limit - len(rows), max(0, offset - len(first))),
+        )
 
     elapsed_ms = (_time.perf_counter() - start) * 1000
 

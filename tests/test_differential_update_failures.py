@@ -220,4 +220,15 @@ def test_explicit_dsn_uses_the_checkpoint_of_that_corpus(update):
     assert (result.returncode, update.checkpoint()) == (0, "2026-11-03"), result.stderr
 
 
+def test_an_update_of_a_corpus_without_title_hashes_succeeds(update):
+    # Arrange
+    update.run()
+    update.conn.execute("ALTER TABLE works DROP COLUMN title_hash")
+    update.publish("2026-11-04", work("W3", "Third", "three", None, 2026))
+    # Act
+    update.run()
+    # Assert
+    assert update.ids() == ["W1", "W2", "W3"]
+
+
 # EOF

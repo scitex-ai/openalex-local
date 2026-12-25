@@ -24,6 +24,7 @@ from openalex_local._core import fts
 from openalex_local._core.config import Config
 from openalex_local._core.db import Database, close_db, get_db
 from openalex_local._core.target import CorpusTarget
+from openalex_local._core.titles import find_by_title
 from openalex_local._server import health, info
 
 pytest.importorskip("psycopg")
@@ -357,6 +358,100 @@ class TestPostgres:
         # Assert
         with promoting:
             promote("half")
+
+# ---------- exact titles ----------
+
+TITLES = {
+    "W10": "A protein data bank for teaching",
+    "W11": "Growth of the protein data bank",
+    "W12": "Protein Data Bank",
+    "W13": "Protein data bank formats",
+    "W14": "Protein data bank?",
+}
+
+
+@pytest.fixture
+def titled(pg_served, isolated_corpus_env):
+    """Both backends with five works that match "protein data bank"."""
+    extra = [work(wid, title, "", None, 2020) for wid, title in TITLES.items()]
+    snap = make_snapshot(isolated_corpus_env / "snap", extra=extra)
+    lite = CorpusTarget("sqlite", str(isolated_corpus_env / "lite" / "openalex.db"))
+    for options in ({"target": lite}, {}):
+        build_release(snap, **options)
+        promote("2026-10-14", **options)
+    with Database(target=lite) as a, Database(target=pg_served) as b:
+        yield a, b
+
+
+@pytest.fixture
+def titled_before_hashes(titled):
+    """The same corpora as an earlier version left them: no hash version."""
+    for db in titled:
+        with Database(target=db.target, readonly=False) as writer:
+            writer.backend.write_meta(writer.conn, {"title_hash_version": ""})
+            writer.conn.commit()
+    return titled
+
+
+def _ids(works):
+    return [work.openalex_id for work in works]
+
+
+@pytest.mark.parametrize("title", ["protein data bank", "PROTEIN: Data-Bank!"])
+def test_an_exact_title_is_found_on_both_backends(titled, title):
+    # Arrange
+    # Act
+    found = [_ids(find_by_title(title, db=db)) for db in titled]
+    # Assert
+    assert found == [["W12", "W14"]] * 2
+
+
+def test_an_exact_title_is_found_without_hashes(titled_before_hashes):
+    # Arrange
+    # Act
+    found = [
+        _ids(find_by_title("protein data bank", db=db)) for db in titled_before_hashes
+    ]
+    # Assert
+    assert found == [["W12", "W14"]] * 2
+
+
+@pytest.mark.parametrize("title", ["protein data", "?", ""])
+def test_a_part_of_a_title_is_not_an_exact_title(titled, title):
+    # Arrange
+    # Act
+    found = [find_by_title(title, db=db) for db in titled]
+    # Assert
+    assert found == [[], []]
+
+
+@pytest.mark.parametrize(
+    "limit, offset, page",
+    [
+        (20, 0, ["W12", "W14", "W10", "W11", "W13"]),
+        (3, 1, ["W14", "W10", "W11"]),
+        (1, 2, ["W10"]),
+        (2, 4, ["W13"]),
+        (2, 5, []),
+    ],
+)
+def test_a_search_lists_exact_titles_first(titled, limit, offset, page):
+    # Arrange
+    # Act
+    results = [fts.search("protein data bank", limit, offset, db=db) for db in titled]
+    # Assert
+    assert [(_ids(r.works), r.total) for r in results] == [(page, 5)] * 2
+
+
+def test_a_search_without_hashes_keeps_the_plain_order(titled_before_hashes):
+    # Arrange
+    # Act
+    found = [
+        _ids(fts.search("protein data bank", db=db).works)
+        for db in titled_before_hashes
+    ]
+    # Assert
+    assert found == [["W10", "W11", "W12", "W13", "W14"]] * 2
 
 
 # EOF

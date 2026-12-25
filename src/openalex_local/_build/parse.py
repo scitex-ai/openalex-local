@@ -13,6 +13,8 @@ from __future__ import annotations
 import json
 from typing import Any, Dict, List, Optional
 
+from .._core.title_key import title_hash
+
 __all__ = [
     "extract_authors",
     "extract_concepts",
@@ -106,10 +108,12 @@ def parse_work(data: Dict[str, Any], store_raw: bool = False) -> Dict[str, Any]:
         r.replace("https://openalex.org/", "") for r in (data.get("referenced_works") or [])
     ]
 
+    title = data.get("title") or data.get("display_name")
     return {
         "openalex_id": openalex_id,
         "doi": doi,
-        "title": data.get("title") or data.get("display_name"),
+        "title": title,
+        "title_hash": title_hash(title),
         "abstract": reconstruct_abstract(data.get("abstract_inverted_index")),
         "year": data.get("publication_year"),
         "publication_date": data.get("publication_date"),
