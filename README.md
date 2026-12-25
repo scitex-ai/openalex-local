@@ -6,7 +6,7 @@
   </a>
 </p>
 
-<p align="center"><b>Local OpenAlex database with 284M+ scholarly works, abstracts, and semantic search</b></p>
+<p align="center"><b>Local OpenAlex database with 284M+ scholarly works, abstracts, and full-text search</b></p>
 
 <p align="center">
   <img src="docs/scitex_if_validation.png" alt="SciTeX IF vs JCR Validation" width="600"/>
@@ -28,7 +28,7 @@
 </p>
 
 ```bash
-# Search 284M papers locally — abstracts + semantic indices
+# Search 284M papers locally — titles and abstracts, full-text index
 openalex-local search "graph neural networks for protein folding"
 
 # Resolve a DOI to full record (title, abstract, citations, IF)
@@ -54,7 +54,6 @@ JCR 2024 (r = 0.96, n = 17,042 journals).
        │ corpus: SQLite file │
        │  or PostgreSQL      │
        │ + full-text index   │
-       │ + semantic embeds   │
        └────────┬────────────┘
                 │
                 ▼
@@ -80,7 +79,7 @@ queries.
 | Feature | Benefit |
 |---------|---------|
 | **284M Works** | More coverage than CrossRef |
-| **Abstracts** | ~45-60% availability for semantic search |
+| **Abstracts** | ~45-60% availability for full-text search |
 | **Concepts & Topics** | Built-in classification |
 | **Author Disambiguation** | Linked to institutions |
 | **Open Access Info** | OA status and URLs |
@@ -318,10 +317,10 @@ It is not the trademarked "Journal Impact Factor" from Clarivate/JCR.
 | Citations | Raw references | Linked works |
 | Concepts/Topics | No | Yes |
 | Author IDs | No | Yes |
-| Best for | DOI lookup, raw refs | Semantic search |
+| Best for | DOI lookup, raw refs | Search in abstracts, topics |
 
 **When to use CrossRef**: Real-time DOI updates, raw reference parsing, authoritative metadata.
-**When to use OpenAlex**: Semantic search, citation analysis, topic discovery.
+**When to use OpenAlex**: Search in abstracts, citation analysis, topic discovery.
 
 </details>
 

@@ -1,5 +1,5 @@
 """
-OpenAlex Local - Local OpenAlex database with 284M+ works and semantic search.
+OpenAlex Local - Local OpenAlex database with 284M+ works and full-text search.
 
 Example:
     >>> from openalex_local import search, get
