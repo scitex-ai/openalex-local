@@ -12,9 +12,16 @@ With the served schema configured as ``openalex``::
 
 A build writes only into its own schema. ``promote`` renames schemas inside
 one transaction, so a reader resolves ``works`` to the old corpus or the new
-one and never to nothing. Connections set ``search_path`` to the served
-schema BY NAME, so an open connection follows a promote on its next
-statement without reconnecting.
+one and never to nothing. ``search_path`` names the served schema, so an open
+connection follows a promote on its next statement without reconnecting.
+
+NO SESSION SETTINGS WHEN READING
+--------------------------------
+Behind a connection pool, a plain ``SET`` stays on the shared server
+connection and reaches whoever gets it next: a read-only setting left there
+makes the writes of other programs fail. So every read runs in a transaction
+of its own, which carries its settings and ends with them. Building needs one
+session for many statements; it refuses a pool (``use_schema``).
 
 Full-text search is ``works.search_vector`` (``tsvector``, GIN-indexed),
 matched with ``websearch_to_tsquery``.
@@ -28,7 +35,7 @@ from typing import Any
 from ..target import CorpusTarget, validate_schema
 from .base import META_TABLE, Backend, BuildSlot
 
-__all__ = ["TEXT_SEARCH_CONFIG", "PostgresBackend"]
+__all__ = ["TEXT_SEARCH_CONFIG", "PostgresBackend", "use_schema"]
 
 #: The text-search configuration the index is built with. Matching MUST use
 #: the same one, or a query stems differently and misses rows that exist.
@@ -47,6 +54,24 @@ def build_schema_name(served: str, name: str) -> str:
     return validate_schema(f"{served}{BUILD_INFIX}{suffix}")
 
 
+def use_schema(conn: Any, schema: str) -> None:
+    """Set ``search_path`` for the whole session. Refuses a connection pool.
+
+    A pool answers a new client before it gives it a server connection, with a
+    process number of its own.
+    """
+    cur = conn.execute("SELECT pg_backend_pid() AS pid")
+    row = cur.fetchone()
+    pid = row["pid"] if isinstance(row, dict) else row[0]
+    if pid != conn.info.backend_pid:
+        raise RuntimeError(
+            "This DSN leads to a connection pool. Building and updating the corpus "
+            "need a session of their own; use the address of the PostgreSQL "
+            "server itself."
+        )
+    conn.execute(f"SET search_path TO {validate_schema(schema)}")
+
+
 class PostgresBackend(Backend):
     name = "postgresql"
 
@@ -58,15 +83,28 @@ class PostgresBackend(Backend):
 
         # Autocommit is load-bearing: a failed probe inside a transaction
         # poisons every later statement in it (InFailedSqlTransaction).
-        conn = psycopg.connect(target.location, row_factory=dict_row, autocommit=True)
         schema = validate_schema(target.schema)
-        conn.execute(f"SET search_path TO {schema}")
-        if readonly:
-            conn.execute("SET default_transaction_read_only = on")
+        conn = psycopg.connect(target.location, row_factory=dict_row, autocommit=True)
+        try:
+            if readonly:
+                conn.read_schema = schema
+                conn.prepare_threshold = None  # prepared statements are per session
+            else:
+                use_schema(conn, schema)
+        except BaseException:
+            conn.close()
+            raise
         return conn
 
     def execute(self, conn: Any, query: str, params: tuple = ()) -> Any:
-        return conn.execute(query, tuple(params))
+        schema = getattr(conn, "read_schema", None)
+        if schema is None:  # opened for building
+            return conn.execute(query, tuple(params))
+        with conn.transaction():
+            conn.execute(
+                f"SET TRANSACTION READ ONLY; SET LOCAL search_path TO {schema}"
+            )
+            return conn.execute(query, tuple(params))
 
     def has_table(self, conn: Any, name: str) -> bool:
         row = self.execute(
