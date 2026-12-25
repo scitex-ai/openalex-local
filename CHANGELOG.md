@@ -56,6 +56,9 @@ PostgreSQL. This reverses the 0.8.0 "PostgreSQL only" rule for the corpus.
 - `db update` without a recorded sync date asks for `--since` instead of
   assuming the last 30 days, and keeps the sync date in the corpus named by
   `--dsn`.
+- Over HTTP, `get_many`, `enrich` and `enrich_ids` return every field the
+  server sends. They used to lose `issn`, `volume`, `issue`, `pages`,
+  `concepts`, `topics` and `oa_url`, and reported `is_oa` as false.
 - `db update` works from a wheel install (the updater is packaged), and takes
   `--snapshot-dir`.
 - The PostgreSQL corpus now lives in schema `openalex` (was the DSN's
