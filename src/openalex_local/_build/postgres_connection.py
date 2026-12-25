@@ -35,11 +35,17 @@ def connect(dsn: Optional[str] = None, *, autocommit: bool = False):
     """
     import psycopg
 
+    from .._core.backends.postgres import use_schema
+
     target = postgres_target(dsn)
     conn = psycopg.connect(target.location, autocommit=autocommit)
-    conn.execute(f"SET search_path TO {target.schema}")
-    if not autocommit:
-        conn.commit()
+    try:
+        use_schema(conn, target.schema)
+        if not autocommit:
+            conn.commit()
+    except BaseException:
+        conn.close()
+        raise
     return conn
 
 

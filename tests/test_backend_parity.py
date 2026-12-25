@@ -11,10 +11,12 @@ drops it afterwards.
 
 from __future__ import annotations
 
+import socket
 import uuid
 
 import pytest
 
+from _pool_like_proxy import pool_like_proxy  # noqa: E402
 from _snapshot_fixture import make_snapshot, work
 from conftest import scoped_env
 from openalex_local._build import build_release, list_builds, promote, rollback
@@ -191,6 +193,85 @@ class TestPostgres:
         assert ":postgres@" not in shown and "password=" not in shown.replace(
             "password=***", ""
         )
+
+    def test_reading_leaves_no_setting_on_the_session(self, served):
+        # Arrange
+        import psycopg
+
+        names = ("default_transaction_read_only", "search_path")
+        with psycopg.connect(get_db().dsn) as fresh:
+            untouched = [fresh.execute(f"SHOW {n}").fetchone()[0] for n in names]
+        # Act
+        get_db().get_work("W1")
+        left = [get_db().conn.execute(f"SHOW {n}").fetchone()[n] for n in names]
+        # Assert
+        assert left == untouched
+
+    def test_a_connection_for_reading_refuses_to_write(self, served):
+        # Arrange
+        import psycopg
+
+        db = get_db()
+        # Act
+        try:
+            db.execute("DELETE FROM works")
+            refused = False
+        except psycopg.errors.ReadOnlySqlTransaction:
+            refused = True
+        # Assert
+        assert (refused, info()["total_works"]) == (True, 3)
+
+    def test_a_failed_statement_does_not_stop_the_next(self, served):
+        # Arrange
+        import psycopg
+
+        try:
+            get_db().execute("SELECT 1 FROM no_such_table")
+        except psycopg.errors.UndefinedTable:
+            pass
+        # Act
+        found = get_db().get_work("W1")
+        # Assert
+        assert found is not None
+
+    @pytest.fixture
+    def pooled(self, served):
+        """The served corpus, reached through something like a pool."""
+        from psycopg.conninfo import conninfo_to_dict, make_conninfo
+
+        parts = conninfo_to_dict(served.location)
+        host, port = parts.get("host") or "localhost", int(parts.get("port") or 5432)
+
+        def open_server():
+            if host.startswith("/"):
+                sock = socket.socket(socket.AF_UNIX)
+                sock.connect(f"{host}/.s.PGSQL.{port}")
+                return sock
+            return socket.create_connection((host, port))
+
+        with pool_like_proxy(open_server) as port_here:
+            parts |= {"host": "127.0.0.1", "port": port_here}
+            parts.pop("hostaddr", None)
+            yield CorpusTarget("postgresql", make_conninfo(**parts), served.schema)
+
+    def test_reading_works_through_a_pool(self, pooled):
+        # Arrange
+        with Database(target=pooled) as db:
+            # Act
+            found = db.get_work("W1")
+        # Assert
+        assert found["openalex_id"] == "W1"
+
+    def test_building_refuses_a_pool(self, pooled):
+        # Arrange
+        reason = ""
+        # Act
+        try:
+            Database(target=pooled, readonly=False).close()
+        except RuntimeError as exc:
+            reason = str(exc)
+        # Assert
+        assert "connection pool" in reason
 
     def test_promote_switches_and_open_connection_follows(
         self, served, isolated_corpus_env

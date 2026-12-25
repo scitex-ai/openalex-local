@@ -70,6 +70,11 @@ PostgreSQL. This reverses the 0.8.0 "PostgreSQL only" rule for the corpus.
 
 ### Fixed
 
+- Reading the PostgreSQL corpus leaves no setting on the session. `SET
+  default_transaction_read_only` and `SET search_path` stayed on the server
+  connection; behind a connection pool the next program got them, and its writes
+  failed. Each read now runs in a read-only transaction of its own. Building and
+  updating refuse the address of a pool, because they need one session.
 - The release job runs on every runner. Before, it stopped on all runners outside the
   university cluster, because it made its scratch folder under `/data/gpfs`. It now
   uses the folder of the job and checks the image against its known digest.
