@@ -249,14 +249,12 @@ class Work:
                     f"{self._format_author_apa(self.authors[1])}"
                 )
             else:
-                formatted = [self._format_author_apa(a) for a in self.authors[:19]]
-                if len(self.authors) > 20:
-                    formatted = (
-                        formatted[:19]
-                        + ["..."]
-                        + [self._format_author_apa(self.authors[-1])]
-                    )
-                parts.append(", ".join(formatted[:-1]) + ", & " + formatted[-1])
+                formatted = [self._format_author_apa(a) for a in self.authors]
+                if len(formatted) > 20:
+                    # APA 7: the first 19, an ellipsis, the last; no ampersand
+                    parts.append(", ".join(formatted[:19]) + ", ... " + formatted[-1])
+                else:
+                    parts.append(", ".join(formatted[:-1]) + ", & " + formatted[-1])
 
         # Year
         if self.year:

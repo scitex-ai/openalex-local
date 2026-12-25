@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "openalex-local"
 version = "0.8.1"
-description = "Local OpenAlex database with 284M+ works, abstracts, and semantic search"
+description = "Local OpenAlex database with 284M+ works, abstracts, and full-text search"
 readme = "README.md"
 license = "AGPL-3.0-only"
 authors = [
@@ -21,7 +21,7 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Topic :: Scientific/Engineering",
 ]
-keywords = ["openalex", "academic", "research", "abstracts", "semantic-search"]
+keywords = ["openalex", "academic", "research", "abstracts", "full-text-search"]
 dependencies = [
     "click>=8.0",
     # NOT awscli: it is the `aws` command used only by the snapshot download

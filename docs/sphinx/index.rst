@@ -1,13 +1,13 @@
 OpenAlex Local
 ==============
 
-Local OpenAlex database with 284M+ scholarly works, abstracts, and semantic search.
+Local OpenAlex database with 284M+ scholarly works, abstracts, and full-text search.
 
 .. note::
    **Built for the LLM era** - features that matter for AI research assistants:
 
    - **284M Works** - More coverage than CrossRef
-   - **Abstracts** - ~45-60% availability for semantic search
+   - **Abstracts** - ~45-60% availability for full-text search
    - **Concepts & Topics** - Built-in classification
    - **Author Disambiguation** - Linked to institutions
    - **Open Access Info** - OA status and URLs

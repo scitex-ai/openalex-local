@@ -276,6 +276,26 @@ class TestWorkCitationApa:
         # Assert
         assert "https://doi.org/10.1234/test" in citation
 
+    def test_citation_apa_lists_all_of_twenty_authors(self):
+        """Test APA citation keeps the 20th of exactly 20 authors."""
+        # Arrange
+        names = [f"Ann Author{n}" for n in range(1, 21)]
+        work = Work(openalex_id="W1", title="T", authors=names, year=2022)
+        # Act
+        citation = work.citation("apa")
+        # Assert
+        assert "Author19, A., & Author20, A." in citation
+
+    def test_citation_apa_shortens_twenty_one_authors(self):
+        """Test APA citation of 21 authors: 19, an ellipsis, the last."""
+        # Arrange
+        names = [f"Ann Author{n}" for n in range(1, 22)]
+        work = Work(openalex_id="W1", title="T", authors=names, year=2022)
+        # Act
+        citation = work.citation("apa")
+        # Assert
+        assert "Author19, A., ... Author21, A." in citation
+
     def test_citation_apa_single_author_has_initial(self):
         """Test APA citation abbreviates a sole author."""
         # Arrange
