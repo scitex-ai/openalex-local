@@ -7,6 +7,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- `search` and `count` take `year_from` and `year_to` (API, async API, HTTP
+  `/works`, CLI `--year-from`/`--year-to`, MCP). A client asking an older server
+  for a range of years gets a `ConnectionError`, not works of all years.
+
 **Two storage backends: SQLite (default) and PostgreSQL.** Operator decision
 2026-12-14: a single user runs one SQLite file; SciTeX's deployment uses
 PostgreSQL. This reverses the 0.8.0 "PostgreSQL only" rule for the corpus.

@@ -112,6 +112,8 @@ def cli(ctx, http, api_url, as_json):
 @click.argument("query")
 @click.option("-n", "--number", default=10, help="Number of results")
 @click.option("-o", "--offset", default=0, help="Skip first N results")
+@click.option("--year-from", type=int, help="Only works from this year or later")
+@click.option("--year-to", type=int, help="Only works up to this year")
 @click.option("-a", "--abstracts", is_flag=True, help="Show abstracts")
 @click.option("-A", "--authors", is_flag=True, help="Show authors")
 @click.option("--concepts", is_flag=True, help="Show concepts/topics")
@@ -131,6 +133,8 @@ def search_cmd(
     query,
     number,
     offset,
+    year_from,
+    year_to,
     abstracts,
     authors,
     concepts,
@@ -145,13 +149,16 @@ def search_cmd(
     Example:
       $ openalex-local search "machine learning" -n 5
       $ openalex-local search "CRISPR" --json
+      $ openalex-local search "CRISPR" --year-from 2020 --year-to 2024
       $ openalex-local search "deep learning" --abstracts --authors
     """
     from .. import search
     from .._core.db import get_db
 
     try:
-        results = search(query, limit=number, offset=offset)
+        results = search(
+            query, limit=number, offset=offset, year_from=year_from, year_to=year_to
+        )
     except FileNotFoundError as e:
         click.secho(f"Error: {e}", fg="red", err=True)
         sys.exit(1)

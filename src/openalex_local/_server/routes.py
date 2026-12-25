@@ -50,6 +50,9 @@ class SearchResponse(BaseModel):
     total: int
     returned: int
     elapsed_ms: float
+    #: The year bounds, sent back so that a client can tell they were used.
+    year_from: Optional[int] = None
+    year_to: Optional[int] = None
     results: List[WorkResponse]
 
 
@@ -94,6 +97,8 @@ def search_works(
     q: str = Query(..., description="Search query (web-search syntax)"),
     limit: int = Query(20, ge=1, description="Max results"),
     offset: int = Query(0, ge=0, description="Skip first N results"),
+    year_from: Optional[int] = Query(None, description="First year of publication"),
+    year_to: Optional[int] = Query(None, description="Last year of publication"),
 ):
     """
     Full-text search across works.
@@ -105,11 +110,14 @@ def search_works(
         /works?q=machine learning
         /works?q="neural network" AND hippocampus
         /works?q=CRISPR&limit=20
+        /works?q=CRISPR&year_from=2020&year_to=2024
     """
     start = time.perf_counter()
 
     try:
-        results = fts.search(q, limit=limit, offset=offset)
+        results = fts.search(
+            q, limit=limit, offset=offset, year_from=year_from, year_to=year_to
+        )
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Search error: {e}")
 
@@ -120,6 +128,8 @@ def search_works(
         total=results.total,
         returned=len(results.works),
         elapsed_ms=round(elapsed_ms, 2),
+        year_from=year_from,
+        year_to=year_to,
         results=[_work_to_response(w) for w in results.works],
     )
 

@@ -131,6 +131,31 @@ class TestParity:
         # Assert
         assert pair[0] == pair[1]
 
+    @pytest.mark.parametrize(
+        "years, found",
+        [
+            ({"year_from": 2021}, ["W4"]),
+            ({"year_to": 2020}, ["W2"]),
+            ({"year_from": 2020, "year_to": 2021}, ["W2", "W4"]),
+            ({"year_from": 2022}, []),
+        ],
+    )
+    def test_year_bounds_hold_on_both_backends(self, both, years, found):
+        # Arrange
+        # Act
+        results = [fts.search("hippocampus", db=db, **years) for db in both]
+        # Assert
+        assert [([w.openalex_id for w in r.works], r.total) for r in results] == [
+            (found, len(found))
+        ] * 2
+
+    def test_a_count_keeps_the_year_bounds_on_both_backends(self, both):
+        # Arrange
+        # Act
+        counts = [fts.count("hippocampus", db=db, year_from=2021) for db in both]
+        # Assert
+        assert counts == [1, 1]
+
     def test_recorded_counts_are_the_same_on_both_backends(self, both):
         # Arrange
         keys = (

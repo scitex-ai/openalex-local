@@ -85,6 +85,8 @@ Local OpenAlex database with 284M+ works and full-text search.
 ```
 -n, --number INTEGER         Number of results
 -o, --offset INTEGER         Skip first N results
+--year-from INTEGER          Only works from this year or later
+--year-to INTEGER            Only works up to this year
 -a, --abstracts              Show abstracts
 -A, --authors                Show authors
 --concepts                   Show concepts/topics

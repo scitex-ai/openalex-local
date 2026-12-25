@@ -15,7 +15,7 @@ import openalex_local as oal
 
 | Symbol | Purpose |
 |---|---|
-| `search(query, limit=...)` | Full-text search → `SearchResult` |
+| `search(query, limit=..., year_from=..., year_to=...)` | Full-text search → `SearchResult` |
 | `count(query)` | Count matches without retrieving them |
 | `exists(work_id_or_doi)` | Boolean presence check |
 
