@@ -125,6 +125,8 @@ class RemoteClient:
         query: str,
         limit: int = 20,
         offset: int = 0,
+        year_from: Optional[int] = None,
+        year_to: Optional[int] = None,
     ) -> SearchResult:
         """
         Search for works.
@@ -133,20 +135,34 @@ class RemoteClient:
             query: Full-text search query
             limit: Maximum results (default: 20)
             offset: Skip first N results for pagination
+            year_from: Only works published in this year or later
+            year_to: Only works published in this year or earlier
 
         Returns:
             SearchResult with matching works
+
+        Raises:
+            ConnectionError: the server is too old to filter by year
         """
         params = {
             "q": query,
             "limit": limit,
             "offset": offset,
+            "year_from": year_from,
+            "year_to": year_to,
         }
 
         data = self._request("/works", params)
 
         if not data:
             return SearchResult(works=[], total=0, query=query, elapsed_ms=0.0)
+
+        # An old server ignores the bounds and answers with works of all years.
+        if (data.get("year_from"), data.get("year_to")) != (year_from, year_to):
+            raise ConnectionError(
+                f"The server at {self.base_url} cannot filter by year. "
+                "Update openalex-local there."
+            )
 
         works = []
         for item in data.get("results", []):

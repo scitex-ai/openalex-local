@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 # File: tests/test_remote_get_many.py
-"""``RemoteClient.get_many`` returns the same works as ``RemoteClient.get``.
+"""``RemoteClient`` against a real relay: ``get_many``, ``get`` and year bounds.
 
 A real relay (uvicorn on a free local port) serves a throwaway SQLite corpus.
 """
 
 from __future__ import annotations
 
+import http.server
+import json
 import threading
 import time
 
@@ -59,3 +61,50 @@ def test_enrich_ids_over_http_keeps_the_concepts(client):
     works = enrich_ids(["W1"])
     # Assert
     assert works[0].concepts == [{"name": "Testing", "score": 0.9}]
+
+
+def test_year_bounds_reach_the_server(client):
+    # Arrange
+    # Act
+    results = client.search("hippocampus", year_from=2021)
+    # Assert
+    assert [work.openalex_id for work in results.works] == ["W4"]
+
+
+@pytest.fixture
+def old_relay():
+    """The address of a relay that ignores the year bounds, as 0.8 does."""
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = json.dumps({"query": "x", "total": 0, "results": []}).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        yield f"http://127.0.0.1:{server.server_address[1]}"
+        server.shutdown()
+
+
+def test_year_bounds_are_an_error_on_an_old_server(old_relay):
+    # Arrange
+    client = RemoteClient(old_relay)
+    # Act
+    # Assert
+    with pytest.raises(ConnectionError, match="cannot filter by year"):
+        client.search("x", year_from=2020)
+
+
+def test_an_old_server_still_answers_without_year_bounds(old_relay):
+    # Arrange
+    client = RemoteClient(old_relay)
+    # Act
+    results = client.search("x")
+    # Assert
+    assert results.total == 0

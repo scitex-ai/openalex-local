@@ -45,16 +45,16 @@ def _get_thread_db() -> Database:
     return _thread_local.db
 
 
-def _search_sync(query: str, limit: int, offset: int) -> SearchResult:
+def _search_sync(query: str, limit: int, offset: int, **years) -> SearchResult:
     """Synchronous search with thread-local database."""
     db = _get_thread_db()
-    return _search_with_db(db, query, limit, offset)
+    return _search_with_db(db, query, limit, offset, **years)
 
 
-def _count_sync(query: str) -> int:
+def _count_sync(query: str, **years) -> int:
     """Synchronous count with thread-local database."""
     db = _get_thread_db()
-    return _count_with_db(db, query)
+    return _count_with_db(db, query, **years)
 
 
 def _get_sync(id_or_doi: str) -> Optional[Work]:
@@ -121,6 +121,8 @@ async def search(
     query: str,
     limit: int = 20,
     offset: int = 0,
+    year_from: Optional[int] = None,
+    year_to: Optional[int] = None,
 ) -> SearchResult:
     """
     Async full-text search across works.
@@ -129,6 +131,8 @@ async def search(
         query: Search query (web-search syntax)
         limit: Maximum results to return
         offset: Skip first N results (for pagination)
+        year_from: Only works published in this year or later
+        year_to: Only works published in this year or earlier
 
     Returns:
         SearchResult with matching works
@@ -137,20 +141,30 @@ async def search(
         >>> results = await aio.search("machine learning", limit=10)
         >>> print(f"Found {results.total} matches")
     """
-    return await asyncio.to_thread(_search_sync, query, limit, offset)
+    return await asyncio.to_thread(
+        _search_sync, query, limit, offset, year_from=year_from, year_to=year_to
+    )
 
 
-async def count(query: str) -> int:
+async def count(
+    query: str,
+    year_from: Optional[int] = None,
+    year_to: Optional[int] = None,
+) -> int:
     """
     Async count of matching works.
 
     Args:
         query: Full-text search query
+        year_from: Only works published in this year or later
+        year_to: Only works published in this year or earlier
 
     Returns:
         Number of matching works
     """
-    return await asyncio.to_thread(_count_sync, query)
+    return await asyncio.to_thread(
+        _count_sync, query, year_from=year_from, year_to=year_to
+    )
 
 
 async def get(id_or_doi: str) -> Optional[Work]:

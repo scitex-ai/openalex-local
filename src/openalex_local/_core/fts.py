@@ -34,11 +34,26 @@ __all__ = [
 from .backends.postgres import TEXT_SEARCH_CONFIG  # noqa: E402,F401 (re-export)
 
 
+def _match(db: Database, query: str, year_from, year_to) -> "tuple[str, str, tuple]":
+    """``(from_sql, where_sql, params)`` for ``query`` within the years.
+
+    A work without a year is in no range of years.
+    """
+    source, where, params = db.backend.fts_match(query)
+    for operator, year in ((">=", year_from), ("<=", year_to)):
+        if year is not None:
+            where += f" AND w.year {operator} %s"
+            params += (int(year),)
+    return source, where, params
+
+
 def search(
     query: str,
     limit: int = 20,
     offset: int = 0,
     db: Optional[Database] = None,
+    year_from: Optional[int] = None,
+    year_to: Optional[int] = None,
 ) -> SearchResult:
     """
     Full-text search across works.
@@ -49,6 +64,8 @@ def search(
         limit: Maximum results to return
         offset: Skip first N results (for pagination)
         db: Database connection (uses singleton if not provided)
+        year_from: Only works published in this year or later
+        year_to: Only works published in this year or earlier
 
     Returns:
         SearchResult with matching works
@@ -62,7 +79,7 @@ def search(
 
     start = _time.perf_counter()
 
-    source, where, params = db.backend.fts_match(query)
+    source, where, params = _match(db, query, year_from, year_to)
     count_row = db.fetchone(
         f"SELECT COUNT(*) AS total FROM {source} WHERE {where}", params
     )
@@ -89,13 +106,20 @@ def search(
     )
 
 
-def count(query: str, db: Optional[Database] = None) -> int:
+def count(
+    query: str,
+    db: Optional[Database] = None,
+    year_from: Optional[int] = None,
+    year_to: Optional[int] = None,
+) -> int:
     """
     Count matching works without fetching results.
 
     Args:
         query: Search query
         db: Database connection
+        year_from: Only works published in this year or later
+        year_to: Only works published in this year or earlier
 
     Returns:
         Number of matching works
@@ -103,7 +127,7 @@ def count(query: str, db: Optional[Database] = None) -> int:
     if db is None:
         db = get_db()
 
-    source, where, params = db.backend.fts_match(query)
+    source, where, params = _match(db, query, year_from, year_to)
     row = db.fetchone(f"SELECT COUNT(*) AS total FROM {source} WHERE {where}", params)
     return row["total"] if row else 0
 
@@ -136,13 +160,15 @@ def search_ids(
     return [row["openalex_id"] for row in rows]
 
 
-def _search_with_db(db: Database, query: str, limit: int, offset: int) -> SearchResult:
+def _search_with_db(
+    db: Database, query: str, limit: int, offset: int, **years
+) -> SearchResult:
     """Search with explicit database connection (for thread-safe async)."""
-    return search(query, limit, offset, db=db)
+    return search(query, limit, offset, db=db, **years)
 
 
-def _count_with_db(db: Database, query: str) -> int:
+def _count_with_db(db: Database, query: str, **years) -> int:
     """Count with explicit database connection (for thread-safe async)."""
-    return count(query, db=db)
+    return count(query, db=db, **years)
 
 # EOF

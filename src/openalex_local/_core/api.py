@@ -51,6 +51,8 @@ def search(
     query: str,
     limit: int = 20,
     offset: int = 0,
+    year_from: Optional[int] = None,
+    year_to: Optional[int] = None,
 ) -> SearchResult:
     """
     Full-text search across works.
@@ -62,6 +64,8 @@ def search(
             phrases", ``or``, leading ``-`` to exclude)
         limit: Maximum results to return
         offset: Skip first N results (for pagination)
+        year_from: Only works published in this year or later
+        year_to: Only works published in this year or earlier
 
     Returns:
         SearchResult with matching works
@@ -71,27 +75,36 @@ def search(
         >>> results = search("machine learning")
         >>> print(f"Found {results.total} matches")
     """
+    years = {"year_from": year_from, "year_to": year_to}
     if Config.get_mode() == "http":
         client = _get_http_client()
-        return client.search(query=query, limit=limit, offset=offset)
-    return fts.search(query, limit, offset)
+        return client.search(query=query, limit=limit, offset=offset, **years)
+    return fts.search(query, limit, offset, **years)
 
 
-def count(query: str) -> int:
+def count(
+    query: str,
+    year_from: Optional[int] = None,
+    year_to: Optional[int] = None,
+) -> int:
     """
     Count matching works without fetching results.
 
     Args:
         query: Full-text search query
+        year_from: Only works published in this year or later
+        year_to: Only works published in this year or earlier
 
     Returns:
         Number of matching works
     """
     if Config.get_mode() == "http":
         client = _get_http_client()
-        result = client.search(query=query, limit=1)
+        result = client.search(
+            query=query, limit=1, year_from=year_from, year_to=year_to
+        )
         return result.total
-    return fts.count(query)
+    return fts.count(query, year_from=year_from, year_to=year_to)
 
 
 def get(id_or_doi: str) -> Optional[Work]:
