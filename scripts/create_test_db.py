@@ -59,6 +59,31 @@ USER_AGENT = (
 )
 
 
+# Seconds to wait before each new try. CI jobs of one push start together and
+# share the API's rate limit, so one refusal says nothing about the next try.
+RETRY_WAITS = (5, 20, 60)
+LONGEST_WAIT = 90
+
+
+def fetch_json(url: str, waits: tuple = RETRY_WAITS) -> dict:
+    """GET a JSON document; wait and try again when the server is busy (429, 5xx)."""
+    req = Request(url, headers={"User-Agent": USER_AGENT})
+    for wait in (*waits, None):
+        try:
+            with urlopen(req, timeout=60) as response:
+                return json.loads(response.read().decode())
+        except HTTPError as e:
+            if wait is None or not (e.code == 429 or e.code >= 500):
+                raise
+            asked = e.headers.get("Retry-After", "")
+            if asked.isdigit():
+                wait = max(wait, int(asked))
+            if wait > LONGEST_WAIT:
+                raise
+            print(f"  {e}; trying again in {wait} s")
+            time.sleep(wait)
+
+
 def download_sample_works(rows: int = 500, queries: list = None) -> list:
     """
     Download sample works from OpenAlex API.
@@ -89,14 +114,11 @@ def download_sample_works(rows: int = 500, queries: list = None) -> list:
         url = (
             f"{OPENALEX_API}?search={quote(query)}&per_page={min(rows_per_query, 200)}"
         )
-        req = Request(url, headers={"User-Agent": USER_AGENT})
 
         try:
-            with urlopen(req, timeout=60) as response:
-                data = json.loads(response.read().decode())
-                works = data.get("results", [])
-                all_works.extend(works)
-                print(f"  Got {len(works)} records")
+            works = fetch_json(url).get("results", [])
+            all_works.extend(works)
+            print(f"  Got {len(works)} records")
         except HTTPError as e:
             print(f"  Error: {e}")
 
