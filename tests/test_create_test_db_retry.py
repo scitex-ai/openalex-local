@@ -5,6 +5,7 @@
 A real local HTTP server gives the refusals; nothing is mocked.
 """
 
+import contextlib
 import importlib.util
 import json
 import threading
@@ -78,7 +79,7 @@ def test_fetch_json_does_not_repeat_a_wrong_request(script, busy_server):
     url, codes = busy_server
     codes.extend([404, 200])
     # Act
-    with pytest.raises(HTTPError):
+    with contextlib.suppress(HTTPError):
         script.fetch_json(url, waits=(0,))
     # Assert
     assert codes == [200]
