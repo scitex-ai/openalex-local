@@ -17,6 +17,28 @@ from .._core.config import DEFAULT_PORT
 DEFAULT_API_URL = f"http://localhost:{DEFAULT_PORT}"
 
 
+def _work_from_item(item: Dict[str, Any]) -> Work:
+    """Convert one work of an API response to a Work (every field it has)."""
+    return Work(
+        openalex_id=item.get("openalex_id", ""),
+        doi=item.get("doi"),
+        title=item.get("title"),
+        authors=item.get("authors", []),
+        year=item.get("year"),
+        source=item.get("source"),
+        issn=item.get("issn"),
+        volume=item.get("volume"),
+        issue=item.get("issue"),
+        pages=item.get("pages"),
+        abstract=item.get("abstract"),
+        cited_by_count=item.get("cited_by_count"),
+        concepts=item.get("concepts", []),
+        topics=item.get("topics", []),
+        is_oa=item.get("is_oa", False),
+        oa_url=item.get("oa_url"),
+    )
+
+
 class RemoteClient:
     """
     HTTP client for OpenAlex Local API server.
@@ -128,25 +150,7 @@ class RemoteClient:
 
         works = []
         for item in data.get("results", []):
-            work = Work(
-                openalex_id=item.get("openalex_id", ""),
-                doi=item.get("doi"),
-                title=item.get("title"),
-                authors=item.get("authors", []),
-                year=item.get("year"),
-                source=item.get("source"),
-                issn=item.get("issn"),
-                volume=item.get("volume"),
-                issue=item.get("issue"),
-                pages=item.get("pages"),
-                abstract=item.get("abstract"),
-                cited_by_count=item.get("cited_by_count"),
-                concepts=item.get("concepts", []),
-                topics=item.get("topics", []),
-                is_oa=item.get("is_oa", False),
-                oa_url=item.get("oa_url"),
-            )
-            works.append(work)
+            works.append(_work_from_item(item))
 
         return SearchResult(
             works=works,
@@ -169,24 +173,7 @@ class RemoteClient:
         if not data or "error" in data:
             return None
 
-        return Work(
-            openalex_id=data.get("openalex_id", ""),
-            doi=data.get("doi"),
-            title=data.get("title"),
-            authors=data.get("authors", []),
-            year=data.get("year"),
-            source=data.get("source"),
-            issn=data.get("issn"),
-            volume=data.get("volume"),
-            issue=data.get("issue"),
-            pages=data.get("pages"),
-            abstract=data.get("abstract"),
-            cited_by_count=data.get("cited_by_count"),
-            concepts=data.get("concepts", []),
-            topics=data.get("topics", []),
-            is_oa=data.get("is_oa", False),
-            oa_url=data.get("oa_url"),
-        )
+        return _work_from_item(data)
 
     def get_many(self, ids: List[str]) -> List[Work]:
         """
@@ -210,20 +197,7 @@ class RemoteClient:
             with urllib.request.urlopen(req, timeout=self.timeout) as response:
                 result = json.loads(response.read().decode("utf-8"))
 
-            works = []
-            for item in result.get("results", []):
-                work = Work(
-                    openalex_id=item.get("openalex_id", ""),
-                    doi=item.get("doi"),
-                    title=item.get("title"),
-                    authors=item.get("authors", []),
-                    year=item.get("year"),
-                    source=item.get("source"),
-                    abstract=item.get("abstract"),
-                    cited_by_count=item.get("cited_by_count"),
-                )
-                works.append(work)
-            return works
+            return [_work_from_item(i) for i in result.get("results", [])]
         except Exception:
             # Fallback to individual lookups
             works = []

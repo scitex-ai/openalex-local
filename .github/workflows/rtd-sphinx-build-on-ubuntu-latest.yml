@@ -19,6 +19,12 @@ jobs:
   sphinx-via-org-reusable:
     # Loop-breaker: skip when HEAD is the bot's own docs auto-commit.
     if: "!contains(github.event.head_commit.message, 'docs(sphinx_html): refresh from CI build')"
+    # The shared workflow holds publisher jobs that ask for these two scopes.
+    # They are skipped here (no `bundle_dir`), but GitHub checks them before the
+    # run starts: without the grant every run is a `startup_failure`.
+    permissions:
+      contents: write
+      pull-requests: write
     uses: scitex-ai/.github/.github/workflows/rtd-sphinx-build.yml@main
     with:
       # .readthedocs.yaml pins build.tools.python 3.11; without this CI and
