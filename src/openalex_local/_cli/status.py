@@ -151,9 +151,9 @@ def status_cmd(as_json):
         click.echo()
         click.echo("Options:")
         click.echo("  1. Direct corpus access:")
-        click.echo(
-            "     export SCITEX_STORE_DSN=postgresql://user@host:55432/scitex"
-        )
+        click.echo("     export OPENALEX_LOCAL_SQLITE_PATH=/path/to/openalex.db")
+        click.echo("     For PostgreSQL, set OPENALEX_LOCAL_BACKEND=postgresql")
+        click.echo("     and OPENALEX_LOCAL_PG_DSN to your connection string.")
         click.echo()
         click.echo("  2. HTTP API (connect to relay server):")
         click.echo("     export OPENALEX_LOCAL_MODE=http")

@@ -34,7 +34,7 @@ jobs:
   import-smoke:
     uses: scitex-ai/.github/.github/workflows/import-smoke.yml@main
     with:
-      runs_on: '["ubuntu-latest"]'
+      runs_on: '["ubuntu-24.04"]'
       # openalex-local ships this console script. Asserting it resolves
       # against a venv install catches [project.scripts] drift, which an
       # import alone leaves passing — a different failure from a broken

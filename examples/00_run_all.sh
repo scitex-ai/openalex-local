@@ -1,7 +1,7 @@
 #!/bin/bash
 # -*- coding: utf-8 -*-
 # Timestamp: "2026-02-06 (ywatanabe)"
-# File: /home/ywatanabe/proj/openalex-local/examples/00_run_all.sh
+# File: examples/00_run_all.sh
 
 # Run all openalex-local examples in sequence.
 # Usage: ./00_run_all.sh [--help]

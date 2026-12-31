@@ -16,33 +16,22 @@ Example:
 """
 
 import asyncio
-import threading
 from typing import Dict, List, Optional
 
-from ._core.db import Database
-from ._core.fts import _search_with_db, _count_with_db
+from ._core.db import get_db as _get_thread_db
+from ._core.fts import _count_with_db, _search_with_db
 from ._core.models import SearchResult, Work
 
 __all__ = [
-    "search",
-    "search_many",
     "count",
     "count_many",
+    "exists",
     "get",
     "get_many",
-    "exists",
     "info",
+    "search",
+    "search_many",
 ]
-
-# Thread-local storage for database connections
-_thread_local = threading.local()
-
-
-def _get_thread_db() -> Database:
-    """Get or create thread-local database connection."""
-    if not hasattr(_thread_local, "db"):
-        _thread_local.db = Database()
-    return _thread_local.db
 
 
 def _search_sync(query: str, limit: int, offset: int, **years) -> SearchResult:
@@ -57,7 +46,7 @@ def _count_sync(query: str, **years) -> int:
     return _count_with_db(db, query, **years)
 
 
-def _get_sync(id_or_doi: str) -> Optional[Work]:
+def _get_sync(id_or_doi: str) -> Work | None:
     """Synchronous get with thread-local database."""
     db = _get_thread_db()
 
@@ -75,7 +64,7 @@ def _get_sync(id_or_doi: str) -> Optional[Work]:
     return None
 
 
-def _get_many_sync(ids: List[str]) -> List[Work]:
+def _get_many_sync(ids: list[str]) -> list[Work]:
     """Synchronous get_many with thread-local database."""
     works = []
     for id_or_doi in ids:
@@ -121,8 +110,8 @@ async def search(
     query: str,
     limit: int = 20,
     offset: int = 0,
-    year_from: Optional[int] = None,
-    year_to: Optional[int] = None,
+    year_from: int | None = None,
+    year_to: int | None = None,
 ) -> SearchResult:
     """
     Async full-text search across works.
@@ -148,8 +137,8 @@ async def search(
 
 async def count(
     query: str,
-    year_from: Optional[int] = None,
-    year_to: Optional[int] = None,
+    year_from: int | None = None,
+    year_to: int | None = None,
 ) -> int:
     """
     Async count of matching works.
@@ -167,7 +156,7 @@ async def count(
     )
 
 
-async def get(id_or_doi: str) -> Optional[Work]:
+async def get(id_or_doi: str) -> Work | None:
     """
     Async get work by OpenAlex ID or DOI.
 
@@ -184,7 +173,7 @@ async def get(id_or_doi: str) -> Optional[Work]:
     return await asyncio.to_thread(_get_sync, id_or_doi)
 
 
-async def get_many(ids: List[str]) -> List[Work]:
+async def get_many(ids: list[str]) -> list[Work]:
     """
     Async get multiple works by OpenAlex ID or DOI.
 
@@ -221,9 +210,9 @@ async def info() -> dict:
 
 
 async def search_many(
-    queries: List[str],
+    queries: list[str],
     limit: int = 10,
-) -> List[SearchResult]:
+) -> list[SearchResult]:
     """
     Execute multiple searches concurrently.
 
@@ -244,7 +233,7 @@ async def search_many(
     return await asyncio.gather(*tasks)
 
 
-async def count_many(queries: List[str]) -> Dict[str, int]:
+async def count_many(queries: list[str]) -> dict[str, int]:
     """
     Count matches for multiple queries concurrently.
 

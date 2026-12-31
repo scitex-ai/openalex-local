@@ -152,6 +152,8 @@ class SQLiteBackend(Backend):
     # -- side-by-side builds ------------------------------------------------
 
     def build_target(self, served: CorpusTarget, name: str) -> CorpusTarget:
+        if name in {"", ".", ".."} or Path(name).name != name:
+            raise ValueError("SQLite build name must be a single directory name")
         path = Path(served.location)
         return served.with_location(path.parent / RELEASES_DIR / name / path.name)
 

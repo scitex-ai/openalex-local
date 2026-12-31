@@ -33,7 +33,6 @@ def mcp():
       show-installation - Show installation instructions
       list-tools   - List available MCP tools
     """
-    pass
 
 
 @mcp.command("start", context_settings=CONTEXT_SETTINGS)
@@ -186,7 +185,9 @@ def mcp_installation(as_json: bool):
                     "openalex-local": {
                         "command": "openalex-local",
                         "args": ["mcp", "start"],
-                        "env": {"SCITEX_STORE_DSN": "postgresql://user@host:55432/scitex"},
+                        "env": {
+                            "OPENALEX_LOCAL_SQLITE_PATH": "/path/to/openalex.db",
+                        },
                     }
                 }
             },
@@ -215,7 +216,7 @@ def mcp_installation(as_json: bool):
     click.echo('         "command": "openalex-local",')
     click.echo('         "args": ["mcp", "start"],')
     click.echo('         "env": {')
-    click.echo('           "SCITEX_STORE_DSN": "postgresql://user@host:55432/scitex"')
+    click.echo('           "OPENALEX_LOCAL_SQLITE_PATH": "/path/to/openalex.db"')
     click.echo("         }")
     click.echo("       }")
     click.echo("     }")

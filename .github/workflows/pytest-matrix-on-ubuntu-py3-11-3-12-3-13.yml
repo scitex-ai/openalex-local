@@ -12,7 +12,7 @@ on:
 jobs:
   test:
     name: pytest-matrix-on-ubuntu-py${{ matrix.python-version }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       # The corpus is PostgreSQL now, so CI needs one. This is the single
       # place a literal DSN is legitimate: it addresses the throwaway service

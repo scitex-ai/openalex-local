@@ -23,6 +23,7 @@ import argparse
 import csv
 import json
 import logging
+import os
 import sys
 import time
 from pathlib import Path
@@ -30,12 +31,11 @@ from typing import Dict, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from _build_helpers import connect, resolve_dsn  # noqa: E402
-from _schema import IF_DDL  # noqa: E402
+from _build_helpers import connect, resolve_dsn
+from _schema import IF_DDL
 
 # Project paths
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
-JCR_REFERENCE_PATH = Path("/home/ywatanabe/proj/crossref-local/examples/03_impact_factor/01_compare_jcr_out/all_combined.csv")
 
 # Logging
 logging.basicConfig(
@@ -46,22 +46,26 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-
-def load_jcr_reference() -> Dict[str, dict]:
+def load_jcr_reference() -> dict[str, dict]:
     """Load JCR reference data for validation."""
-    if not JCR_REFERENCE_PATH.exists():
-        logger.warning(f"JCR reference file not found: {JCR_REFERENCE_PATH}")
+    reference = os.environ.get("OPENALEX_LOCAL_JCR_CSV")
+    if not reference:
+        logger.warning("Set OPENALEX_LOCAL_JCR_CSV to a reference CSV.")
+        return {}
+    reference_path = Path(reference).expanduser()
+    if not reference_path.is_file():
+        logger.warning("JCR reference file not found: %s", reference_path)
         return {}
 
     jcr_data = {}
-    with open(JCR_REFERENCE_PATH, 'r') as f:
+    with reference_path.open(newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         for row in reader:
-            issn = row.get('issn', '').strip()
+            issn = row.get("issn", "").strip()
             if issn:
                 jcr_data[issn] = {
-                    'journal': row.get('journal', ''),
-                    'jcr_if': float(row['jcr_if']) if row.get('jcr_if') else None,
+                    "journal": row.get("journal", ""),
+                    "jcr_if": float(row["jcr_if"]) if row.get("jcr_if") else None,
                 }
     return jcr_data
 
@@ -73,7 +77,7 @@ def calculate_if_for_journal(
     window: int = 2,
     citable_only: bool = True,
     min_references: int = 20,
-) -> Tuple[Optional[float], int, int]:
+) -> tuple[float | None, int, int]:
     """Calculate JCR-style Impact Factor for a single journal-year.
 
     JCR methodology:
@@ -150,7 +154,7 @@ def calculate_if_for_journal(
     return impact_factor, citations_count, articles_count
 
 
-def get_journal_name(conn, issn: str) -> Optional[str]:
+def get_journal_name(conn, issn: str) -> str | None:
     """Get journal name from sources table."""
     # Try issn_lookup first
     with conn.cursor() as cursor:
@@ -200,21 +204,27 @@ def validate_with_jcr(dsn: str, year: int = 2023, citable_only: bool = True) -> 
         cursor.execute("SELECT to_regclass('citations') IS NOT NULL")
         has_citations = bool(cursor.fetchone()[0])
     if not has_citations:
-        logger.error("Citations table not found. Run 05_build_citations_table.py first.")
+        logger.error(
+            "Citations table not found. Run 05_build_citations_table.py first."
+        )
         conn.close()
         return
 
     results = []
     logger.info(f"\nCalculating IF for year {year} (window: 2 years)")
     logger.info("-" * 80)
-    logger.info(f"{'Journal':<40} {'ISSN':<12} {'Calc IF':>8} {'JCR IF':>8} {'Ratio':>8}")
+    logger.info(
+        f"{'Journal':<40} {'ISSN':<12} {'Calc IF':>8} {'JCR IF':>8} {'Ratio':>8}"
+    )
     logger.info("-" * 80)
 
     for issn, jcr_info in list(jcr_data.items())[:30]:  # First 30 journals
-        jcr_if = jcr_info['jcr_if']
-        journal = jcr_info['journal'][:38]
+        jcr_if = jcr_info["jcr_if"]
+        journal = jcr_info["journal"][:38]
 
-        calc_if, citations, articles = calculate_if_for_journal(conn, issn, year, citable_only=citable_only)
+        calc_if, citations, articles = calculate_if_for_journal(
+            conn, issn, year, citable_only=citable_only
+        )
 
         if calc_if is not None and jcr_if is not None and jcr_if > 0:
             ratio = calc_if / jcr_if
@@ -226,22 +236,26 @@ def validate_with_jcr(dsn: str, year: int = 2023, citable_only: bool = True) -> 
         calc_if_str = f"{calc_if:.1f}" if calc_if is not None else "N/A"
         jcr_if_str = f"{jcr_if:.1f}" if jcr_if is not None else "N/A"
 
-        logger.info(f"{journal:<40} {issn:<12} {calc_if_str:>8} {jcr_if_str:>8} {ratio_str:>8}")
+        logger.info(
+            f"{journal:<40} {issn:<12} {calc_if_str:>8} {jcr_if_str:>8} {ratio_str:>8}"
+        )
 
-        results.append({
-            'journal': jcr_info['journal'],
-            'issn': issn,
-            'calc_if': calc_if,
-            'jcr_if': jcr_if,
-            'ratio': ratio,
-            'citations': citations,
-            'articles': articles,
-        })
+        results.append(
+            {
+                "journal": jcr_info["journal"],
+                "issn": issn,
+                "calc_if": calc_if,
+                "jcr_if": jcr_if,
+                "ratio": ratio,
+                "citations": citations,
+                "articles": articles,
+            }
+        )
 
     conn.close()
 
     # Summary statistics
-    valid_ratios = [r['ratio'] for r in results if r['ratio'] is not None]
+    valid_ratios = [r["ratio"] for r in results if r["ratio"] is not None]
     if valid_ratios:
         avg_ratio = sum(valid_ratios) / len(valid_ratios)
         logger.info("-" * 80)
@@ -255,7 +269,7 @@ def validate_with_jcr(dsn: str, year: int = 2023, citable_only: bool = True) -> 
     # Save results
     output_path = PROJECT_ROOT / "data" / "if_validation_results.json"
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(output_path, 'w') as f:
+    with open(output_path, "w") as f:
         json.dump(results, f, indent=2)
     logger.info(f"\nResults saved to: {output_path}")
 
@@ -264,7 +278,7 @@ def build_full_if_table(
     dsn: str,
     year: int = 2023,
     window: int = 2,
-    limit: Optional[int] = None,
+    limit: int | None = None,
 ) -> None:
     """Build full precomputed IF table for all journals."""
     logger.info("=" * 60)
@@ -296,7 +310,9 @@ def build_full_if_table(
     inserted = 0
 
     for issn in issns:
-        calc_if, citations, articles = calculate_if_for_journal(conn, issn, year, window)
+        calc_if, citations, articles = calculate_if_for_journal(
+            conn, issn, year, window
+        )
 
         if calc_if is not None:
             journal_name = get_journal_name(conn, issn)
@@ -326,14 +342,16 @@ def build_full_if_table(
             elapsed = time.time() - start_time
             rate = processed / elapsed
             eta = (len(issns) - processed) / rate / 60
-            logger.info(f"Progress: {processed:,}/{len(issns):,} | Inserted: {inserted:,} | Rate: {rate:.0f}/s | ETA: {eta:.1f}m")
+            logger.info(
+                f"Progress: {processed:,}/{len(issns):,} | Inserted: {inserted:,} | Rate: {rate:.0f}/s | ETA: {eta:.1f}m"
+            )
 
     conn.commit()
 
     # Final stats
     elapsed = time.time() - start_time
     logger.info("=" * 60)
-    logger.info(f"Completed in {elapsed/60:.1f} minutes")
+    logger.info(f"Completed in {elapsed / 60:.1f} minutes")
     logger.info(f"Journals processed: {processed:,}")
     logger.info(f"IFs calculated: {inserted:,}")
 
@@ -350,7 +368,7 @@ def calculate_single_journal(dsn: str, issn: str, year: int = 2023) -> None:
     logger.info(f"Journal: {journal_name or 'Unknown'}")
     logger.info(f"ISSN: {issn}")
     logger.info(f"Year: {year}")
-    logger.info(f"Articles in window ({year-2}-{year-1}): {articles}")
+    logger.info(f"Articles in window ({year - 2}-{year - 1}): {articles}")
     logger.info(f"Citations in {year}: {citations}")
     logger.info(f"Impact Factor: {calc_if:.1f}" if calc_if else "Impact Factor: N/A")
 
@@ -427,9 +445,15 @@ def main():
     else:
         parser.print_help()
         logger.info("\nExample usage:")
-        logger.info("  python 07_build_if_table.py --validate          # Quick validation")
-        logger.info("  python 07_build_if_table.py --issn 0028-0836    # Single journal")
-        logger.info("  python 07_build_if_table.py --full              # Full precomputation")
+        logger.info(
+            "  python 07_build_if_table.py --validate          # Quick validation"
+        )
+        logger.info(
+            "  python 07_build_if_table.py --issn 0028-0836    # Single journal"
+        )
+        logger.info(
+            "  python 07_build_if_table.py --full              # Full precomputation"
+        )
 
 
 if __name__ == "__main__":

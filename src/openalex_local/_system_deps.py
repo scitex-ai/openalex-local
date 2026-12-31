@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 # File: src/openalex_local/_system_deps.py
 """System (apt) dependency declarations for openalex-local.
 
@@ -14,29 +13,10 @@ apt requires root, so installation happens at IMAGE-BUILD time (a container
 ``%post`` / Dockerfile), never at agent boot (agents run rootless
 ``--userns``). Declarations live here; install is build-time.
 
-WHY awscli IS DECLARED HERE AND NOT LEFT TO THE PYTHON EXTRA
-------------------------------------------------------------
-``awscli`` is already a runtime dependency in ``pyproject.toml``, which
-installs an ``aws`` console script into the VENV's ``bin/``. That is enough
-for an interactive shell with the venv activated, and not enough for anything
-else: the snapshot pipeline shells out to a bare ``aws``, which resolves
-against the CALLER's ``PATH``, and a systemd unit or a cron job is handed a
-minimal one that does not include the venv.
-
-Measured on nas-03, 2026-08-16 -- ``openalex-update.service`` fired exactly on
-schedule and died in under a second::
-
-    2026-07-05 03:00:36,414 [INFO] Listing S3 directories...
-    Error: [Errno 2] No such file or directory: 'aws'
-
-while ``/home/ywatanabe/.venv-3.11/bin/aws`` existed the whole time. The
-corpus then received no incremental update for six weeks, and nothing
-reported it. Declaring the apt package puts ``aws`` on the default system
-PATH, so every caller -- shell, systemd, cron, container -- finds it by the
-same mechanism, instead of each one being patched to know where the venv is.
-
-The Python dependency stays: it is what makes ``pip install openalex-local``
-work on a machine we do not build the image for.
+The snapshot commands look up ``aws`` on the caller's ``PATH``. The apt
+package makes it available to systemd and cron, which often run with a
+restricted path. Installing ``openalex-local[download]`` provides the
+command for users who run the pipeline inside a Python environment.
 """
 
 from __future__ import annotations
