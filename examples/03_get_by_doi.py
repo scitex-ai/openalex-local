@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2026-02-03 (ywatanabe)"
-# File: /home/ywatanabe/proj/openalex-local/examples/02_get_by_doi.py
+# File: examples/02_get_by_doi.py
 
 """Get work by DOI with detailed metadata.
 

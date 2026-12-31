@@ -12,7 +12,7 @@ SHELL := /bin/bash
 PROJECT_ROOT := $(shell pwd)
 SCRIPTS := $(PROJECT_ROOT)/scripts
 PYTHON := python3
-# The corpus address is resolved by the fleet store primitive at recipe
+# The corpus address is resolved by openalex-local at recipe
 # time, never assembled here. `=` and not `:=` on purpose: a recipe that
 # never touches the database should not pay for a Python start-up, and a
 # machine without scitex-dev installed should still be able to run
@@ -293,10 +293,10 @@ db-info: ## Show corpus schema and stats
 	@if [ -z "$(CORPUS_DSN)" ]; then \
 		echo "No postgresql corpus configured (set OPENALEX_LOCAL_BACKEND=postgresql and OPENALEX_LOCAL_PG_DSN)"; \
 	elif [ "$$($(PSQL) -c "SELECT to_regclass('works') IS NOT NULL;")" != "t" ]; then \
-		echo "No works table at $(CORPUS_DSN)"; \
+		echo "No works table in the configured PostgreSQL corpus"; \
 		echo "Run: make build-db"; \
 	else \
-		echo "Corpus: $(CORPUS_DSN)"; \
+		echo "Corpus schema: $(CORPUS_SCHEMA)"; \
 		echo "Size: $$($(PSQL) -c "SELECT pg_size_pretty(pg_total_relation_size('works'));")"; \
 		echo ""; \
 		echo "Tables:"; \
@@ -322,7 +322,7 @@ db-stats: ## Show detailed corpus statistics
 		echo "║            CORPUS STATISTICS                             ║"; \
 		echo "╚══════════════════════════════════════════════════════════╝"; \
 		echo ""; \
-		echo "Corpus: $(CORPUS_DSN)"; \
+		echo "Corpus schema: $(CORPUS_SCHEMA)"; \
 		echo "Size: $$($(PSQL) -c "SELECT pg_size_pretty(pg_total_relation_size('works'));")"; \
 		echo ""; \
 		echo "Row Counts:"; \

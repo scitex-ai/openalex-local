@@ -7,6 +7,9 @@
 
 import os
 import sys
+from pathlib import Path
+
+import tomllib
 
 sys.path.insert(0, os.path.abspath("../../src"))
 
@@ -15,7 +18,8 @@ sys.path.insert(0, os.path.abspath("../../src"))
 project = "OpenAlex Local"
 copyright = "2025, Yusuke Watanabe"
 author = "Yusuke Watanabe"
-release = "0.4.0"
+with (Path(__file__).resolve().parents[2] / "pyproject.toml").open("rb") as config:
+    release = tomllib.load(config)["project"]["version"]
 
 # -- General configuration ---------------------------------------------------
 

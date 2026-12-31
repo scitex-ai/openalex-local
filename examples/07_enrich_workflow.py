@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2026-02-03 (ywatanabe)"
-# File: /home/ywatanabe/proj/openalex-local/examples/06_enrich_workflow.py
+# File: examples/06_enrich_workflow.py
 
 """Enrich search results with full metadata.
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2026-02-03 (ywatanabe)"
-# File: /home/ywatanabe/proj/openalex-local/examples/01_basic_search.py
+# File: examples/01_basic_search.py
 
 """Basic search functionality with openalex-local.
 

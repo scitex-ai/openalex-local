@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "openalex-local"
-version = "0.8.1"
+version = "0.9.0"
 description = "Local OpenAlex database with 284M+ works, abstracts, and full-text search"
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -29,11 +29,6 @@ dependencies = [
     # dependency it let resolvers pick awscli 1.11.18, which drags botocore
     # down to 1.4.75 and breaks any boto3 in the same environment. It lives
     # in the `download` extra with a modern floor.
-    # The corpus lives in the fleet store. scitex-dev is a HARD dependency, not
-    # an extra: host_store() is the only thing that resolves where that is, so
-    # a bare install without it has no database at all rather than a degraded
-    # one. >=0.57.0 is the release that removed the second storage engine and
-    # added scitex_dev.store.testing.
     "scitex-dev>=0.57.0",
     "scitex-logging",
     # Imported directly by _core/db.py. scitex-dev already requires it, but a

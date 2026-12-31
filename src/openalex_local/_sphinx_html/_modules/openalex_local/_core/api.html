@@ -5,32 +5,33 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>openalex_local._core.api &mdash; OpenAlex Local v0.4.0</title>
+  <title>openalex_local._core.api &mdash; OpenAlex Local v0.9.0</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
 
-  
+
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=6c02275b"></script>
-      <script src="../../../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+      <script src="../../../_static/documentation_options.js?v=39bb1c6d"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
       <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../../../genindex.html" />
-    <link rel="search" title="Search" href="../../../search.html" /> 
+    <link rel="search" title="Search" href="../../../search.html" />
 </head>
 
-<body class="wy-body-for-nav"> 
+<body class="wy-body-for-nav">
   <div class="wy-grid-for-nav">
     <nav data-toggle="wy-nav-shift" class="wy-nav-side">
       <div class="wy-side-scroll">
         <div class="wy-side-nav-search" >
 
-          
-          
+
+
           <a href="../../../index.html" class="icon icon-home">
             OpenAlex Local
           </a>
@@ -108,6 +109,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../../../api/openalex_local.html">openalex_local API</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.search"><code class="docutils literal notranslate"><span class="pre">search()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.count"><code class="docutils literal notranslate"><span class="pre">count()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.find_by_title"><code class="docutils literal notranslate"><span class="pre">find_by_title()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.get"><code class="docutils literal notranslate"><span class="pre">get()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.get_many"><code class="docutils literal notranslate"><span class="pre">get_many()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.exists"><code class="docutils literal notranslate"><span class="pre">exists()</span></code></a></li>
@@ -189,7 +191,7 @@
 </div>
           <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
            <div itemprop="articleBody">
-             
+
   <h1>Source code for openalex_local._core.api</h1><div class="highlight"><pre>
 <span></span><span class="sd">"""Main API for openalex_local.</span>
 
@@ -202,8 +204,8 @@
 <span class="sd">- OPENALEX_LOCAL_API_URL environment variable (API URL)</span>
 <span class="sd">- configure() or configure_http() functions</span>
 
-<span class="sd">Where the corpus lives is resolved by ``scitex_dev.store.host_store`` and is</span>
-<span class="sd">moved with ``SCITEX_STORE_DSN``; this package holds no second answer.</span>
+<span class="sd">Where the corpus lives is resolved by ``_core.target.resolve_target``</span>
+<span class="sd">(sqlite by default; postgresql needs an explicit DSN).</span>
 <span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">List</span><span class="p">,</span> <span class="n">Optional</span>
@@ -212,11 +214,13 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">Config</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.db</span><span class="w"> </span><span class="kn">import</span> <span class="n">close_db</span><span class="p">,</span> <span class="n">get_db</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">SearchResult</span><span class="p">,</span> <span class="n">Work</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">titles</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="c1"># Core functions</span>
     <span class="s2">"search"</span><span class="p">,</span>
     <span class="s2">"count"</span><span class="p">,</span>
+    <span class="s2">"find_by_title"</span><span class="p">,</span>
     <span class="s2">"get"</span><span class="p">,</span>
     <span class="s2">"get_many"</span><span class="p">,</span>
     <span class="s2">"exists"</span><span class="p">,</span>
@@ -246,6 +250,8 @@
     <span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">20</span><span class="p">,</span>
     <span class="n">offset</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
+    <span class="n">year_from</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">year_to</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SearchResult</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Full-text search across works.</span>
@@ -257,6 +263,8 @@
 <span class="sd">            phrases", ``or``, leading ``-`` to exclude)</span>
 <span class="sd">        limit: Maximum results to return</span>
 <span class="sd">        offset: Skip first N results (for pagination)</span>
+<span class="sd">        year_from: Only works published in this year or later</span>
+<span class="sd">        year_to: Only works published in this year or earlier</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        SearchResult with matching works</span>
@@ -266,30 +274,65 @@
 <span class="sd">        &gt;&gt;&gt; results = search("machine learning")</span>
 <span class="sd">        &gt;&gt;&gt; print(f"Found {results.total} matches")</span>
 <span class="sd">    """</span>
+    <span class="n">years</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"year_from"</span><span class="p">:</span> <span class="n">year_from</span><span class="p">,</span> <span class="s2">"year_to"</span><span class="p">:</span> <span class="n">year_to</span><span class="p">}</span>
     <span class="k">if</span> <span class="n">Config</span><span class="o">.</span><span class="n">get_mode</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"http"</span><span class="p">:</span>
         <span class="n">client</span> <span class="o">=</span> <span class="n">_get_http_client</span><span class="p">()</span>
-        <span class="k">return</span> <span class="n">client</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">query</span><span class="o">=</span><span class="n">query</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">,</span> <span class="n">offset</span><span class="o">=</span><span class="n">offset</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">fts</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">limit</span><span class="p">,</span> <span class="n">offset</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="n">client</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">query</span><span class="o">=</span><span class="n">query</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">,</span> <span class="n">offset</span><span class="o">=</span><span class="n">offset</span><span class="p">,</span> <span class="o">**</span><span class="n">years</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">fts</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">limit</span><span class="p">,</span> <span class="n">offset</span><span class="p">,</span> <span class="o">**</span><span class="n">years</span><span class="p">)</span></div>
 
 
 
 <div class="viewcode-block" id="count">
 <a class="viewcode-back" href="../../../api/openalex_local.html#openalex_local.count">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">count</span><span class="p">(</span><span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">count</span><span class="p">(</span>
+    <span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">year_from</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">year_to</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Count matching works without fetching results.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        query: Full-text search query</span>
+<span class="sd">        year_from: Only works published in this year or later</span>
+<span class="sd">        year_to: Only works published in this year or earlier</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        Number of matching works</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="n">Config</span><span class="o">.</span><span class="n">get_mode</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"http"</span><span class="p">:</span>
         <span class="n">client</span> <span class="o">=</span> <span class="n">_get_http_client</span><span class="p">()</span>
-        <span class="n">result</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">query</span><span class="o">=</span><span class="n">query</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">search</span><span class="p">(</span>
+            <span class="n">query</span><span class="o">=</span><span class="n">query</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">year_from</span><span class="o">=</span><span class="n">year_from</span><span class="p">,</span> <span class="n">year_to</span><span class="o">=</span><span class="n">year_to</span>
+        <span class="p">)</span>
         <span class="k">return</span> <span class="n">result</span><span class="o">.</span><span class="n">total</span>
-    <span class="k">return</span> <span class="n">fts</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="n">query</span><span class="p">)</span></div>
+    <span class="k">return</span> <span class="n">fts</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">year_from</span><span class="o">=</span><span class="n">year_from</span><span class="p">,</span> <span class="n">year_to</span><span class="o">=</span><span class="n">year_to</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="find_by_title">
+<a class="viewcode-back" href="../../../api/openalex_local.html#openalex_local.find_by_title">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">find_by_title</span><span class="p">(</span><span class="n">title</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">10</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">Work</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Get the works whose whole title is ``title``.</span>
+
+<span class="sd">    Upper and lower case and punctuation make no difference. Several works can</span>
+<span class="sd">    share a title ("Editorial"), so this returns a list.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        title: The whole title</span>
+<span class="sd">        limit: Maximum works to return</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        List of works; empty if none has this title</span>
+
+<span class="sd">    Example:</span>
+<span class="sd">        &gt;&gt;&gt; from openalex_local import find_by_title</span>
+<span class="sd">        &gt;&gt;&gt; works = find_by_title("The Protein Data Bank")</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">Config</span><span class="o">.</span><span class="n">get_mode</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"http"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_get_http_client</span><span class="p">()</span><span class="o">.</span><span class="n">find_by_title</span><span class="p">(</span><span class="n">title</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">titles</span><span class="o">.</span><span class="n">find_by_title</span><span class="p">(</span><span class="n">title</span><span class="p">,</span> <span class="n">limit</span><span class="p">)</span></div>
 
 
 
@@ -395,16 +438,17 @@
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Configure for direct corpus access at an explicit address.</span>
 
-<span class="sd">    Only needed to reach a corpus OTHER than the one this host resolves to.</span>
-<span class="sd">    Leave it alone and ``scitex_dev.store.host_store`` decides, which is what</span>
-<span class="sd">    ``SCITEX_STORE_DSN`` is for.</span>
+<span class="sd">    Only needed to reach a corpus OTHER than the configured one (see</span>
+<span class="sd">    ``OPENALEX_LOCAL_BACKEND`` and ``.scitex/openalex-local/config.yaml``).</span>
 
 <span class="sd">    Args:</span>
-<span class="sd">        dsn: PostgreSQL connection string for the corpus</span>
+<span class="sd">        dsn: A SQLite file path (sqlite backend) or a PostgreSQL connection</span>
+<span class="sd">            string (postgresql backend).</span>
 
 <span class="sd">    Example:</span>
 <span class="sd">        &gt;&gt;&gt; from openalex_local import configure</span>
-<span class="sd">        &gt;&gt;&gt; configure("postgresql://reader@scitex-primary:55432/scitex")</span>
+<span class="sd">        &gt;&gt;&gt; configure("/data/openalex/openalex.db")</span>
+<span class="sd">        &gt;&gt;&gt; configure("postgresql://reader@db-host:5432/scitex")</span>
 <span class="sd">    """</span>
     <span class="n">Config</span><span class="o">.</span><span class="n">set_dsn</span><span class="p">(</span><span class="n">dsn</span><span class="p">)</span>
     <span class="n">close_db</span><span class="p">()</span></div>
@@ -458,31 +502,12 @@
         <span class="k">return</span> <span class="p">{</span><span class="s2">"mode"</span><span class="p">:</span> <span class="s2">"http"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"ok"</span><span class="p">,</span> <span class="o">**</span><span class="n">http_info</span><span class="p">}</span>
 
     <span class="c1"># DB mode - raises if the corpus cannot be opened</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.status_report</span><span class="w"> </span><span class="kn">import</span> <span class="n">corpus_info</span>
+
     <span class="n">db</span> <span class="o">=</span> <span class="n">get_db</span><span class="p">()</span>
+    <span class="n">report</span> <span class="o">=</span> <span class="n">corpus_info</span><span class="p">(</span><span class="n">db</span><span class="p">)</span>
 
-    <span class="c1"># The recorded counters first. They come from the build steps and cost one</span>
-    <span class="c1"># lookup; COUNT(*) over 284M rows is a table scan and would make `info()`</span>
-    <span class="c1"># unusable on a full corpus. Falling back to MAX(id) is an approximation</span>
-    <span class="c1"># and is labelled as one below.</span>
-    <span class="n">work_count</span> <span class="o">=</span> <span class="n">_recorded_int</span><span class="p">(</span><span class="s2">"total_works"</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">work_count</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="n">row</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">fetchone</span><span class="p">(</span><span class="s2">"SELECT MAX(id) as count FROM works"</span><span class="p">)</span>
-            <span class="n">work_count</span> <span class="o">=</span> <span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"count"</span><span class="p">]</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span> <span class="k">if</span> <span class="n">row</span> <span class="k">else</span> <span class="mi">0</span>
-        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
-            <span class="n">work_count</span> <span class="o">=</span> <span class="mi">0</span>
-
-    <span class="n">fts_count</span> <span class="o">=</span> <span class="n">_recorded_int</span><span class="p">(</span><span class="s2">"fts_total_indexed"</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">fts_count</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="n">row</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">fetchone</span><span class="p">(</span>
-                <span class="s2">"SELECT COUNT(*) as count FROM works WHERE search_vector IS NOT NULL"</span>
-            <span class="p">)</span>
-            <span class="n">fts_count</span> <span class="o">=</span> <span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"count"</span><span class="p">]</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span> <span class="k">if</span> <span class="n">row</span> <span class="k">else</span> <span class="mi">0</span>
-        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
-            <span class="n">fts_count</span> <span class="o">=</span> <span class="mi">0</span>
-
-    <span class="c1"># Sources table is optional (requires build step 04)</span>
+    <span class="c1"># Sources table is optional (PostgreSQL build step 04)</span>
     <span class="n">sources_count</span> <span class="o">=</span> <span class="mi">0</span>
     <span class="n">has_sources</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="k">try</span><span class="p">:</span>
@@ -491,38 +516,18 @@
             <span class="n">row</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">fetchone</span><span class="p">(</span><span class="s2">"SELECT COUNT(*) as count FROM sources"</span><span class="p">)</span>
             <span class="n">sources_count</span> <span class="o">=</span> <span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"count"</span><span class="p">]</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span> <span class="k">if</span> <span class="n">row</span> <span class="k">else</span> <span class="mi">0</span>
     <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
-        <span class="k">pass</span>  <span class="c1"># sources table not built yet</span>
+        <span class="k">pass</span>  <span class="c1"># sources table not built</span>
 
     <span class="k">return</span> <span class="p">{</span>
         <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"ok"</span><span class="p">,</span>
         <span class="s2">"mode"</span><span class="p">:</span> <span class="s2">"db"</span><span class="p">,</span>
-        <span class="s2">"dsn"</span><span class="p">:</span> <span class="n">db</span><span class="o">.</span><span class="n">dsn</span><span class="p">,</span>
-        <span class="s2">"work_count"</span><span class="p">:</span> <span class="n">work_count</span><span class="p">,</span>
-        <span class="s2">"fts_indexed"</span><span class="p">:</span> <span class="n">fts_count</span><span class="p">,</span>
+        <span class="s2">"dsn"</span><span class="p">:</span> <span class="n">report</span><span class="p">[</span><span class="s2">"database"</span><span class="p">],</span>
+        <span class="o">**</span><span class="n">report</span><span class="p">,</span>
+        <span class="s2">"work_count"</span><span class="p">:</span> <span class="n">report</span><span class="p">[</span><span class="s2">"total_works"</span><span class="p">]</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">,</span>
         <span class="s2">"has_sources"</span><span class="p">:</span> <span class="n">has_sources</span><span class="p">,</span>
         <span class="s2">"sources_count"</span><span class="p">:</span> <span class="n">sources_count</span><span class="p">,</span>
     <span class="p">}</span></div>
 
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_recorded_int</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""A counter the build steps recorded, or 0 when none was.</span>
-
-<span class="sd">    Zero rather than None so the caller's "fall back to a live query" branch</span>
-<span class="sd">    is one comparison. A store that is unreachable is also 0 here — the live</span>
-<span class="sd">    query then answers, and if that fails too the caller reports 0 rather</span>
-<span class="sd">    than raising in a status call.</span>
-<span class="sd">    """</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">.state</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_metadata</span>
-
-    <span class="k">try</span><span class="p">:</span>
-        <span class="n">recorded</span> <span class="o">=</span> <span class="n">get_metadata</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
-    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
-        <span class="k">return</span> <span class="mi">0</span>
-    <span class="k">try</span><span class="p">:</span>
-        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">recorded</span><span class="p">)</span> <span class="k">if</span> <span class="n">recorded</span> <span class="k">else</span> <span class="mi">0</span>
-    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-        <span class="k">return</span> <span class="mi">0</span>
 
 
 <div class="viewcode-block" id="enrich">
@@ -629,7 +634,7 @@
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
     <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
     provided by <a href="https://readthedocs.org">Read the Docs</a>.
-   
+
 
 </footer>
         </div>
@@ -640,7 +645,7 @@
       jQuery(function () {
           SphinxRtdTheme.Navigation.enable(true);
       });
-  </script> 
+  </script>
 
 </body>
 </html>

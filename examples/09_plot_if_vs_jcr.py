@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 # Timestamp: "2026-02-06 13:35:47 (ywatanabe)"
 # File: examples/09_plot_if_vs_jcr.py
 
@@ -29,19 +28,15 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 #: example break whenever that project reorganises, for a table of about
 #: 20,000 numbers that is perfectly well carried by a file.
 #:
-#: This is the same reference the IF build step validates against.
-JCR_REFERENCE_CSV = Path(
-    os.environ.get(
-        "OPENALEX_LOCAL_JCR_CSV",
-        "/home/ywatanabe/proj/crossref-local/examples/03_impact_factor/"
-        "01_compare_jcr_out/all_combined.csv",
-    )
-)
+#: The caller supplies the same reference used by the IF build step.
+JCR_REFERENCE_CSV = os.environ.get("OPENALEX_LOCAL_JCR_CSV")
 
 
 def load_data():
     """Load both JCR and OpenAlex IF data."""
     # JCR reference values
+    if not JCR_REFERENCE_CSV:
+        raise ValueError("Set OPENALEX_LOCAL_JCR_CSV to a reference CSV.")
     jcr_data = {}
     with open(JCR_REFERENCE_CSV) as handle:
         for row in csv.DictReader(handle):

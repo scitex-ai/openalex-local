@@ -107,7 +107,8 @@ For Claude Desktop or other MCP clients:
          "command": "openalex-local",
          "args": ["mcp", "start"],
          "env": {
-           "SCITEX_STORE_DSN": "postgresql://user@host:55432/scitex"
+           "OPENALEX_LOCAL_BACKEND": "postgresql",
+           "OPENALEX_LOCAL_PG_DSN": "postgresql://user@host:5432/openalex"
          }
        }
      }

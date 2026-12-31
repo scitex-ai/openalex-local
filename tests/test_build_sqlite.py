@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 # File: tests/test_build_sqlite.py
 """SQLite (the default backend): build beside, promote, roll back, /info.
 
@@ -8,12 +7,15 @@ Real files in ``tmp_path``, real SQLite, no mocks.
 
 from __future__ import annotations
 
+import asyncio
 import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
-
 from _snapshot_fixture import make_snapshot, work
+
+from openalex_local import aio
 from openalex_local._build import build_release, list_builds, promote, rollback
 from openalex_local._core import fts
 from openalex_local._core.config import Config
@@ -78,6 +80,18 @@ class TestBuild:
             summary["deleted_ids_applied"],
             summary["total_works"],
         ) == (5, 1, 3)
+
+    @pytest.mark.parametrize("name", ["..", "nested/build"])
+    def test_build_name_must_stay_beside_the_served_database(
+        self, isolated_corpus_env, name
+    ):
+        # Arrange
+        snap = make_snapshot(isolated_corpus_env / "snap")
+        # Act
+        building = pytest.raises(ValueError, match="a single directory name")
+        # Assert
+        with building:
+            build_release(snap, name=name)
 
     def test_completed_build_refuses_to_be_rebuilt(self, served, isolated_corpus_env):
         # Arrange
@@ -231,6 +245,21 @@ class TestPromoteAndRollback:
         promote("2027-01-13")
         # Assert
         assert (before, get_db().get_work("W5")["title"]) == (None, "Grid cells")
+
+    def test_async_connection_follows_a_promote(self, built, isolated_corpus_env):
+        # Arrange
+        self._second_release(isolated_corpus_env)
+
+        async def read_before_and_after_promotion():
+            asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(1))
+            before = await aio.get("W5")
+            promote("2027-01-13")
+            return before, await aio.get("W5")
+
+        # Act
+        before, after = asyncio.run(read_before_and_after_promotion())
+        # Assert
+        assert (before, after.title) == (None, "Grid cells")
 
     def test_rollback_restores_the_previous_release(self, built, isolated_corpus_env):
         # Arrange

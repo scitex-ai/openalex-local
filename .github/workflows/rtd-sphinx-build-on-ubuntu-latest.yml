@@ -30,6 +30,7 @@ jobs:
       # .readthedocs.yaml pins build.tools.python 3.11; without this CI and
       # RTD would build on different interpreters and could disagree.
       python_version: "3.11"
+      runs_on: '["ubuntu-24.04"]'
       # `-W` on PULL REQUESTS ONLY. A warning must block a PR; it must NOT
       # block a push to develop, where failing would also stop the vendored
       # bundle from refreshing at all.
@@ -40,7 +41,7 @@ jobs:
   sphinx-vendor-and-commit:
     needs: sphinx-via-org-reusable
     if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
@@ -80,6 +81,7 @@ jobs:
           # sphinx-build writes its internal cache to <outdir>/.doctrees —
           # never served, drags pickles into the wheel. Drop it.
           rm -rf "${vendored}"/.doctrees
+          rm -f "${vendored}"/.buildinfo
           touch "${vendored}"/.nojekyll
 
           after=$(find "${vendored}" -type f | wc -l)
