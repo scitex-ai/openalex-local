@@ -1,11 +1,5 @@
 name: tests
 
-# Org-level reusable-workflow caller (scitex-ai/.github, 2026-07-10).
-# Triggers preserved verbatim from the prior local file. The leaf's
-# "Create test database" step survives as `pre_test_command` (runs after
-# install, before pytest); the CLI smoke lines are covered by the
-# import-smoke caller instead of a bespoke step here.
-
 on:
   push:
     branches: [main, develop]
@@ -16,12 +10,86 @@ on:
   workflow_dispatch:
 
 jobs:
-  pytest-matrix:
-    uses: scitex-ai/.github/.github/workflows/pytest-matrix.yml@main
-    with:
-      # The leaf ran on ubuntu-latest; keep that destination explicit so
-      # the runner choice stays locally visible (it moved upstream).
-      runs_on: '["ubuntu-latest"]'
-      pre_test_command: "python scripts/create_test_db.py --rows 500"
-    secrets:
-      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+  test:
+    name: pytest-matrix-on-ubuntu-py${{ matrix.python-version }}
+    runs-on: ubuntu-24.04
+    env:
+      # The corpus is PostgreSQL now, so CI needs one. This is the single
+      # place a literal DSN is legitimate: it addresses the throwaway service
+      # container below, is CI configuration rather than package code, and
+      # points at nothing that outlives the job. The package itself never
+      # builds a connection string — it asks scitex_dev.store.host_store,
+      # which reads exactly this variable.
+      SCITEX_STORE_DSN: postgresql://postgres:postgres@localhost:5432/postgres
+      # The suite's general tests run against the PostgreSQL test corpus that
+      # scripts/create_test_db.py loads into `public`; the default backend is
+      # sqlite, so CI selects postgresql explicitly. Tests of the backend
+      # switch itself clear these variables (tests/conftest.py).
+      OPENALEX_LOCAL_BACKEND: postgresql
+      OPENALEX_LOCAL_PG_DSN: postgresql://postgres:postgres@localhost:5432/postgres
+      OPENALEX_LOCAL_PG_SCHEMA: public
+      # Disposable cluster for the backend-parity and promote tests. Only this
+      # variable is read for that purpose, never SCITEX_STORE_DSN.
+      OPENALEX_LOCAL_TEST_PG_DSN: postgresql://postgres:postgres@localhost:5432/postgres
+      # scitex-dev's own test helpers take a disposable database only from this
+      # name; without it their tests are skipped silently.
+      SCITEX_TEST_PG_DSN: postgresql://postgres:postgres@localhost:5432/postgres
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        # Without the health check the steps start before the server accepts
+        # connections, and the first one fails with a connection refusal that
+        # reads like a configuration error rather than a race.
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      # Per-job HOME so scitex runtime state (~/.scitex/<pkg>/runtime/...)
+      # stays out of the shared runner home. It must NOT be the checkout:
+      # with HOME == github.workspace, ~/.scitex/logging/runtime/ landed
+      # inside the repository and the in-suite audit gate
+      # (tests/develop/test_audit.py) failed PS-234 on state the tests
+      # themselves wrote. RUNNER_TEMP is per-job and outside the checkout.
+      - name: Isolate HOME outside the checkout
+        run: |
+          mkdir -p "$RUNNER_TEMP/home"
+          echo "HOME=$RUNNER_TEMP/home" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          # One explicit profile, and an install failure fails the job:
+          # [all,dev] exercises the optional-dep code paths (server, mcp,
+          # docs). A fallback to a smaller profile would turn a packaging
+          # break into a silently narrower test run (PS-235).
+          pip install -e ".[all,dev]"
+      - name: Create test corpus
+        run: python scripts/create_test_db.py --rows 500
+      - name: Run tests
+        run: |
+          pytest tests/ --cov=src/openalex_local --cov-report=xml --cov-report=term
+      - name: Test CLI
+        run: |
+          openalex-local --help
+          openalex-local status || true
+      - name: Upload coverage to Codecov
+        if: always() && matrix.python-version == '3.12'
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage.xml
+          fail_ci_if_error: false

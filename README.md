@@ -6,7 +6,7 @@
   </a>
 </p>
 
-<p align="center"><b>Local OpenAlex database with 284M+ scholarly works, abstracts, and semantic search</b></p>
+<p align="center"><b>Local OpenAlex database with 284M+ scholarly works, abstracts, and full-text search</b></p>
 
 <p align="center">
   <img src="docs/scitex_if_validation.png" alt="SciTeX IF vs JCR Validation" width="600"/>
@@ -28,7 +28,7 @@
 </p>
 
 ```bash
-# Search 284M papers locally — abstracts + semantic indices
+# Search 284M papers locally — titles and abstracts, full-text index
 openalex-local search "graph neural networks for protein folding"
 
 # Resolve a DOI to full record (title, abstract, citations, IF)
@@ -51,9 +51,9 @@ JCR 2024 (r = 0.96, n = 17,042 journals).
                │ snapshot import
                ▼
        ┌─────────────────────┐
-       │ openalex.db         │
-       │ (SQLite + FTS5)     │
-       │ + semantic embeds   │
+       │ corpus: SQLite file │
+       │  or PostgreSQL      │
+       │ + full-text index   │
        └────────┬────────────┘
                 │
                 ▼
@@ -64,8 +64,12 @@ JCR 2024 (r = 0.96, n = 17,042 journals).
    └──────────────────────────────────────┘
 ```
 
-The DB lives entirely on disk; openalex-local is a thin facade over
-SQLite + FTS5 + an embedding index. No network calls during queries.
+The corpus lives in a single SQLite file (the default, for one user)
+or in a PostgreSQL schema (what SciTeX's own deployment uses); lookup,
+search, `/info` and `/health` behave the same on both. Select it with
+`OPENALEX_LOCAL_BACKEND=sqlite|postgresql` or `backend:` in
+`.scitex/openalex-local/config.yaml`. No calls to openalex.org during
+queries.
 
 <details>
 <summary><strong>Why OpenAlex Local?</strong></summary>
@@ -75,7 +79,7 @@ SQLite + FTS5 + an embedding index. No network calls during queries.
 | Feature | Benefit |
 |---------|---------|
 | **284M Works** | More coverage than CrossRef |
-| **Abstracts** | ~45-60% availability for semantic search |
+| **Abstracts** | ~45-60% availability for full-text search |
 | **Concepts & Topics** | Built-in classification |
 | **Author Disambiguation** | Linked to institutions |
 | **Open Access Info** | OA status and URLs |
@@ -97,20 +101,23 @@ git clone https://github.com/ywatanabe1989/openalex-local
 cd openalex-local && make install
 ```
 
-Database setup (~300 GB, ~1-2 days to build):
+Database setup (one quarterly release: ~675 GB download, built beside
+the served corpus, then switched atomically):
 ```bash
-# Check system status
-make status
-
-# 1. Download OpenAlex Works snapshot (~300GB)
-make download-screen  # runs in background
-
-# 2. Build SQLite database
-make build-db
-
-# 3. Build FTS5 index
-make build-fts
+openalex-local db download /data/openalex/snapshots/2026-10-14
+openalex-local db build    /data/openalex/snapshots/2026-10-14
+openalex-local db promote 2026-10-14 --yes     # keeps the old one for rollback
+openalex-local db rollback --yes               # if needed
 ```
+
+Backend (default `sqlite`, one file under `~/.scitex/openalex-local/runtime/`):
+```yaml
+# .scitex/openalex-local/config.yaml  (or OPENALEX_LOCAL_BACKEND / _SQLITE_PATH / _PG_DSN / _PG_SCHEMA)
+backend: postgresql
+postgresql_dsn: postgresql://reader@db-host:5432/scitex
+postgresql_schema: openalex
+```
+`/info` reports the backend, the OpenAlex release date and the record counts.
 
 </details>
 
@@ -218,7 +225,7 @@ Local MCP client configuration:
       "command": "openalex-local",
       "args": ["mcp", "start"],
       "env": {
-        "OPENALEX_LOCAL_DB": "/path/to/openalex.db"
+        "OPENALEX_LOCAL_SQLITE_PATH": "/data/openalex/openalex.db"
       }
     }
   }
@@ -310,10 +317,10 @@ It is not the trademarked "Journal Impact Factor" from Clarivate/JCR.
 | Citations | Raw references | Linked works |
 | Concepts/Topics | No | Yes |
 | Author IDs | No | Yes |
-| Best for | DOI lookup, raw refs | Semantic search |
+| Best for | DOI lookup, raw refs | Search in abstracts, topics |
 
 **When to use CrossRef**: Real-time DOI updates, raw reference parsing, authoritative metadata.
-**When to use OpenAlex**: Semantic search, citation analysis, topic discovery.
+**When to use OpenAlex**: Search in abstracts, citation analysis, topic discovery.
 
 </details>
 
@@ -349,6 +356,7 @@ Updated monthly from their [snapshot](https://docs.openalex.org/download-all-dat
 ```bash
 pip install openalex-local              # core
 pip install openalex-local[mcp]         # + MCP server
+pip install openalex-local[download]    # + aws CLI for snapshot downloads
 ```
 
 ## 4 Interfaces
@@ -405,7 +413,7 @@ Agent skill pages live under `src/openalex_local/_skills/openalex-local/`.
 
 | # | Problem | Solution |
 |---|---------|----------|
-| 1 | **OpenAlex API is the largest open bibliographic database but large-scale use needs caching** -- rate limits trip at hundreds of requests/second | **Local SQLite + FTS5 (284M works)** -- offline queries including abstracts, author affiliations, citation counts |
+| 1 | **OpenAlex API is the largest open bibliographic database but large-scale use needs caching** -- rate limits trip at hundreds of requests/second | **Local PostgreSQL corpus with full-text search (284M works)** -- offline queries including abstracts, author affiliations, citation counts |
 
 ## Part of SciTeX
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2026-02-03 (ywatanabe)"
-# File: /home/ywatanabe/proj/openalex-local/examples/04_cache_workflow.py
+# File: examples/04_cache_workflow.py
 
 """Local caching workflow for offline analysis.
 

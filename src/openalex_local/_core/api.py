@@ -1,13 +1,16 @@
 """Main API for openalex_local.
 
 Supports two modes:
-- db: Direct database access (requires database file)
+- db: Direct corpus access (requires a reachable, populated corpus)
 - http: HTTP API access (requires API server)
 
 Mode is auto-detected or can be set explicitly via:
 - OPENALEX_LOCAL_MODE environment variable ("db" or "http")
 - OPENALEX_LOCAL_API_URL environment variable (API URL)
 - configure() or configure_http() functions
+
+Where the corpus lives is resolved by ``_core.target.resolve_target``
+(sqlite by default; postgresql needs an explicit DSN).
 """
 
 from typing import List, Optional
@@ -16,11 +19,13 @@ from . import fts
 from .config import Config
 from .db import close_db, get_db
 from .models import SearchResult, Work
+from . import titles
 
 __all__ = [
     # Core functions
     "search",
     "count",
+    "find_by_title",
     "get",
     "get_many",
     "exists",
@@ -48,16 +53,21 @@ def search(
     query: str,
     limit: int = 20,
     offset: int = 0,
+    year_from: Optional[int] = None,
+    year_to: Optional[int] = None,
 ) -> SearchResult:
     """
     Full-text search across works.
 
-    Uses FTS5 index for fast searching across titles and abstracts.
+    Uses the corpus full-text index over titles and abstracts.
 
     Args:
-        query: Search query (supports FTS5 syntax)
+        query: Search query (web-search syntax: bare words, "quoted
+            phrases", ``or``, leading ``-`` to exclude)
         limit: Maximum results to return
         offset: Skip first N results (for pagination)
+        year_from: Only works published in this year or later
+        year_to: Only works published in this year or earlier
 
     Returns:
         SearchResult with matching works
@@ -67,27 +77,59 @@ def search(
         >>> results = search("machine learning")
         >>> print(f"Found {results.total} matches")
     """
+    years = {"year_from": year_from, "year_to": year_to}
     if Config.get_mode() == "http":
         client = _get_http_client()
-        return client.search(query=query, limit=limit, offset=offset)
-    return fts.search(query, limit, offset)
+        return client.search(query=query, limit=limit, offset=offset, **years)
+    return fts.search(query, limit, offset, **years)
 
 
-def count(query: str) -> int:
+def count(
+    query: str,
+    year_from: Optional[int] = None,
+    year_to: Optional[int] = None,
+) -> int:
     """
     Count matching works without fetching results.
 
     Args:
-        query: FTS5 search query
+        query: Full-text search query
+        year_from: Only works published in this year or later
+        year_to: Only works published in this year or earlier
 
     Returns:
         Number of matching works
     """
     if Config.get_mode() == "http":
         client = _get_http_client()
-        result = client.search(query=query, limit=1)
+        result = client.search(
+            query=query, limit=1, year_from=year_from, year_to=year_to
+        )
         return result.total
-    return fts.count(query)
+    return fts.count(query, year_from=year_from, year_to=year_to)
+
+
+def find_by_title(title: str, limit: int = 10) -> List[Work]:
+    """
+    Get the works whose whole title is ``title``.
+
+    Upper and lower case and punctuation make no difference. Several works can
+    share a title ("Editorial"), so this returns a list.
+
+    Args:
+        title: The whole title
+        limit: Maximum works to return
+
+    Returns:
+        List of works; empty if none has this title
+
+    Example:
+        >>> from openalex_local import find_by_title
+        >>> works = find_by_title("The Protein Data Bank")
+    """
+    if Config.get_mode() == "http":
+        return _get_http_client().find_by_title(title, limit=limit)
+    return titles.find_by_title(title, limit)
 
 
 def get(id_or_doi: str) -> Optional[Work]:
@@ -167,28 +209,33 @@ def exists(id_or_doi: str) -> bool:
     # Try as OpenAlex ID first
     if id_or_doi.startswith("W") or id_or_doi.startswith("w"):
         row = db.fetchone(
-            "SELECT 1 FROM works WHERE openalex_id = ?", (id_or_doi.upper(),)
+            "SELECT 1 FROM works WHERE openalex_id = %s", (id_or_doi.upper(),)
         )
         if row:
             return True
 
     # Try as DOI
-    row = db.fetchone("SELECT 1 FROM works WHERE doi = ?", (id_or_doi,))
+    row = db.fetchone("SELECT 1 FROM works WHERE doi = %s", (id_or_doi,))
     return row is not None
 
 
-def configure(db_path: str) -> None:
+def configure(dsn: str) -> None:
     """
-    Configure for local database access.
+    Configure for direct corpus access at an explicit address.
+
+    Only needed to reach a corpus OTHER than the configured one (see
+    ``OPENALEX_LOCAL_BACKEND`` and ``.scitex/openalex-local/config.yaml``).
 
     Args:
-        db_path: Path to OpenAlex SQLite database
+        dsn: A SQLite file path (sqlite backend) or a PostgreSQL connection
+            string (postgresql backend).
 
     Example:
         >>> from openalex_local import configure
-        >>> configure("/path/to/openalex.db")
+        >>> configure("/data/openalex/openalex.db")
+        >>> configure("postgresql://reader@db-host:5432/scitex")
     """
-    Config.set_db_path(db_path)
+    Config.set_dsn(dsn)
     close_db()
 
 
@@ -233,59 +280,29 @@ def info() -> dict:
         http_info = client.info()
         return {"mode": "http", "status": "ok", **http_info}
 
-    # DB mode - will raise FileNotFoundError if no database
+    # DB mode - raises if the corpus cannot be opened
+    from .status_report import corpus_info
+
     db = get_db()
+    report = corpus_info(db)
 
-    # Get work count from metadata (fast) or fallback to MAX(rowid) approximation
-    work_count = 0
-    # Graceful degradation: _metadata table may not exist in older databases
-    try:
-        row = db.fetchone("SELECT value FROM _metadata WHERE key = 'total_works'")
-        if row:
-            work_count = int(row["value"])
-    except Exception:
-        pass  # _metadata table may not exist; fall through to MAX(rowid)
-
-    if work_count == 0:
-        try:
-            row = db.fetchone("SELECT MAX(rowid) as count FROM works")
-            work_count = row["count"] if row else 0
-        except Exception:
-            work_count = 0
-
-    # Graceful degradation: _metadata table may not exist in older databases
-    fts_count = 0
-    try:
-        row = db.fetchone("SELECT value FROM _metadata WHERE key = 'fts_total_indexed'")
-        if row:
-            fts_count = int(row["value"])
-    except Exception:
-        pass  # _metadata table may not exist; fall through to MAX(rowid)
-
-    if fts_count == 0:
-        try:
-            row = db.fetchone("SELECT MAX(rowid) as count FROM works_fts")
-            fts_count = row["count"] if row else 0
-        except Exception:
-            fts_count = 0
-
-    # Sources table is optional (requires build step 04)
+    # Sources table is optional (PostgreSQL build step 04)
     sources_count = 0
     has_sources = False
     try:
         if db.has_sources_table():
             has_sources = True
             row = db.fetchone("SELECT COUNT(*) as count FROM sources")
-            sources_count = row["count"] if row else 0
+            sources_count = (row["count"] or 0) if row else 0
     except Exception:
-        pass  # sources table not built yet
+        pass  # sources table not built
 
     return {
         "status": "ok",
         "mode": "db",
-        "db_path": str(Config.get_db_path()),
-        "work_count": work_count,
-        "fts_indexed": fts_count,
+        "dsn": report["database"],
+        **report,
+        "work_count": report["total_works"] or 0,
         "has_sources": has_sources,
         "sources_count": sources_count,
     }

@@ -5,8 +5,9 @@ Requirements
 ------------
 
 - Python 3.10+
-- SQLite with FTS5 support (included in most Python installations)
-- ~300 GB disk space for full database
+- Nothing else for the default SQLite backend; PostgreSQL 13+ for the
+  ``postgresql`` backend
+- ~300 GB disk space for the full corpus
 
 Install from PyPI
 -----------------
@@ -39,22 +40,30 @@ Install from Source
 Database Setup
 --------------
 
-The database can be set up in several ways:
+Two storage backends: ``sqlite`` (default; one file at
+``~/.scitex/openalex-local/runtime/openalex.db``) and ``postgresql`` (one
+schema, default ``openalex``). Resolution, first match wins: explicit
+value, environment (``OPENALEX_LOCAL_BACKEND``, ``OPENALEX_LOCAL_SQLITE_PATH``,
+``OPENALEX_LOCAL_PG_DSN``, ``OPENALEX_LOCAL_PG_SCHEMA``),
+``./.scitex/openalex-local/config.yaml``,
+``~/.scitex/openalex-local/config.yaml``, default. ``postgresql`` has no
+default DSN: without ``OPENALEX_LOCAL_PG_DSN`` / ``postgresql_dsn:`` every
+command fails with ``MissingDsnError``, so the corpus (1 TB+) can never land
+in a shared server by accident.
 
-**Option 1: Environment Variable**
+An existing 0.7.x SQLite file can be served as is (set
+``OPENALEX_LOCAL_SQLITE_PATH``); the first ``db promote`` hard-links it to
+``releases/_adopted-<mtime>/`` (same filesystem, no copy) and keeps it as the
+rollback copy.
+
+Build a release beside the served corpus and switch to it:
 
 .. code-block:: bash
 
-   export OPENALEX_LOCAL_DB=/path/to/openalex.db
-
-**Option 2: Default Locations**
-
-The package searches these locations automatically:
-
-1. ``./data/openalex.db`` (current project directory)
-2. ``<repo-root>/data/openalex.db`` (repo-anchored)
-3. ``~/.scitex/openalex-local/runtime/openalex.db`` (canonical scitex runtime)
-4. ``~/.openalex_local/openalex.db`` (legacy)
+   openalex-local db download /data/openalex/snapshots/2026-10-14
+   openalex-local db build    /data/openalex/snapshots/2026-10-14
+   openalex-local db promote 2026-10-14 --yes
+   openalex-local db rollback --yes   # back to the previous release
 
 **Option 3: Build from Scratch**
 
@@ -68,10 +77,10 @@ Building the full database requires ~300 GB disk space:
    # 1. Download OpenAlex Works snapshot (~300GB)
    make download-screen  # runs in background
 
-   # 2. Build SQLite database
+   # 2. Build the corpus
    make build-db
 
-   # 3. Build FTS5 index
+   # 3. Build the full-text index
    make build-fts
 
 HTTP Mode (No Local Database)
@@ -119,9 +128,15 @@ Environment Variables
    * - Variable
      - Description
      - Default
-   * - ``OPENALEX_LOCAL_DB``
-     - Path to SQLite database
-     - Auto-detect
+   * - ``OPENALEX_LOCAL_BACKEND``
+     - ``sqlite`` or ``postgresql``
+     - ``sqlite``
+   * - ``OPENALEX_LOCAL_SQLITE_PATH``
+     - Served SQLite file
+     - ``~/.scitex/openalex-local/runtime/openalex.db``
+   * - ``OPENALEX_LOCAL_PG_DSN`` / ``OPENALEX_LOCAL_PG_SCHEMA``
+     - PostgreSQL DSN and served schema
+     - none (required for ``postgresql``) / ``openalex``
    * - ``OPENALEX_LOCAL_MODE``
      - Force mode: ``db`` or ``http``
      - Auto

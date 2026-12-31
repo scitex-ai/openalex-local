@@ -1,4 +1,4 @@
-"""FastAPI server for OpenAlex Local with FTS5 search.
+"""FastAPI server for OpenAlex Local with full-text search.
 
 Provides HTTP relay server for remote database access.
 
@@ -70,6 +70,7 @@ def root():
             "health": "/health",
             "info": "/info",
             "search": "/works?q=<query>",
+            "find_by_title": "/titles?title=<whole title>",
             "get_by_id": "/works/{id_or_doi}",
             "batch": "/works/batch",
         },
@@ -77,63 +78,31 @@ def root():
 
 
 def health():
-    """Health check endpoint."""
+    """Health check: backend, location and whether ``works`` answers."""
     from .._core.db import get_db
+    from .._core.status_report import corpus_health
 
     try:
-        db = get_db()
-        return {
-            "status": "healthy",
-            "database_connected": db is not None,
-            "database_path": str(db.db_path) if db else None,
-        }
+        return corpus_health(get_db())
     except Exception as e:
-        return {
-            "status": "unhealthy",
-            "error": str(e),
-        }
+        return {"status": "unhealthy", "database_connected": False, "error": str(e)}
 
 
 def info():
-    """Get database statistics."""
+    """Corpus freshness and size: backend, release date and record counts.
+
+    Counts are the ones recorded at build time in the corpus's ``_metadata``
+    (never a ``COUNT(*)`` over hundreds of millions of rows).
+    """
     from .._core.db import get_db
+    from .._core.status_report import corpus_info
 
+    base = {"name": "OpenAlex Local API", "version": __version__, "mode": "local"}
     try:
-        db = get_db()
+        report = corpus_info(get_db())
     except Exception as e:
-        return {
-            "name": "OpenAlex Local API",
-            "version": __version__,
-            "status": "error",
-            "error": f"Database unavailable: {e}",
-            "mode": "local",
-            "total_works": 0,
-            "fts_indexed": 0,
-            "database_path": None,
-        }
-
-    # Use _metadata table for pre-computed counts (COUNT(*) on 459M rows is too slow)
-    work_count = 0
-    fts_count = 0
-    try:
-        row = db.fetchone("SELECT value FROM _metadata WHERE key = 'total_works'")
-        if row:
-            work_count = int(row["value"])
-        row = db.fetchone("SELECT value FROM _metadata WHERE key = 'fts_total_indexed'")
-        if row:
-            fts_count = int(row["value"])
-    except Exception:
-        pass  # _metadata table may not exist in older databases
-
-    return {
-        "name": "OpenAlex Local API",
-        "version": __version__,
-        "status": "running",
-        "mode": "local",
-        "total_works": work_count,
-        "fts_indexed": fts_count,
-        "database_path": str(db.db_path),
-    }
+        return {**base, "status": "error", "error": f"Database unavailable: {e}"}
+    return {**base, "status": "running", **report}
 
 
 # Default port: SCITEX convention (3129X scheme)

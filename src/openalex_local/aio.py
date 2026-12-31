@@ -16,49 +16,37 @@ Example:
 """
 
 import asyncio
-import threading
 from typing import Dict, List, Optional
 
-from ._core.config import Config
-from ._core.db import Database
-from ._core.fts import _search_with_db, _count_with_db
+from ._core.db import get_db as _get_thread_db
+from ._core.fts import _count_with_db, _search_with_db
 from ._core.models import SearchResult, Work
 
 __all__ = [
-    "search",
-    "search_many",
     "count",
     "count_many",
+    "exists",
     "get",
     "get_many",
-    "exists",
     "info",
+    "search",
+    "search_many",
 ]
 
-# Thread-local storage for database connections
-_thread_local = threading.local()
 
-
-def _get_thread_db() -> Database:
-    """Get or create thread-local database connection."""
-    if not hasattr(_thread_local, "db"):
-        _thread_local.db = Database(Config.get_db_path())
-    return _thread_local.db
-
-
-def _search_sync(query: str, limit: int, offset: int) -> SearchResult:
+def _search_sync(query: str, limit: int, offset: int, **years) -> SearchResult:
     """Synchronous search with thread-local database."""
     db = _get_thread_db()
-    return _search_with_db(db, query, limit, offset)
+    return _search_with_db(db, query, limit, offset, **years)
 
 
-def _count_sync(query: str) -> int:
+def _count_sync(query: str, **years) -> int:
     """Synchronous count with thread-local database."""
     db = _get_thread_db()
-    return _count_with_db(db, query)
+    return _count_with_db(db, query, **years)
 
 
-def _get_sync(id_or_doi: str) -> Optional[Work]:
+def _get_sync(id_or_doi: str) -> Work | None:
     """Synchronous get with thread-local database."""
     db = _get_thread_db()
 
@@ -76,7 +64,7 @@ def _get_sync(id_or_doi: str) -> Optional[Work]:
     return None
 
 
-def _get_many_sync(ids: List[str]) -> List[Work]:
+def _get_many_sync(ids: list[str]) -> list[Work]:
     """Synchronous get_many with thread-local database."""
     works = []
     for id_or_doi in ids:
@@ -93,35 +81,28 @@ def _exists_sync(id_or_doi: str) -> bool:
     # Try as OpenAlex ID first
     if id_or_doi.startswith("W") or id_or_doi.startswith("w"):
         row = db.fetchone(
-            "SELECT 1 FROM works WHERE openalex_id = ?", (id_or_doi.upper(),)
+            "SELECT 1 FROM works WHERE openalex_id = %s", (id_or_doi.upper(),)
         )
         if row:
             return True
 
     # Try as DOI
-    row = db.fetchone("SELECT 1 FROM works WHERE doi = ?", (id_or_doi,))
+    row = db.fetchone("SELECT 1 FROM works WHERE doi = %s", (id_or_doi,))
     return row is not None
 
 
 def _info_sync() -> dict:
     """Synchronous info with thread-local database."""
+    from ._core.status_report import corpus_info
+
     db = _get_thread_db()
-
-    row = db.fetchone("SELECT COUNT(*) as count FROM works")
-    work_count = row["count"] if row else 0
-
-    try:
-        row = db.fetchone("SELECT COUNT(*) as count FROM works_fts")
-        fts_count = row["count"] if row else 0
-    except Exception:
-        fts_count = 0
-
+    report = corpus_info(db)
     return {
         "status": "ok",
         "mode": "db",
-        "db_path": str(Config.get_db_path()),
-        "work_count": work_count,
-        "fts_indexed": fts_count,
+        "dsn": report["database"],
+        **report,
+        "work_count": report["total_works"] or 0,
     }
 
 
@@ -129,14 +110,18 @@ async def search(
     query: str,
     limit: int = 20,
     offset: int = 0,
+    year_from: int | None = None,
+    year_to: int | None = None,
 ) -> SearchResult:
     """
     Async full-text search across works.
 
     Args:
-        query: Search query (supports FTS5 syntax)
+        query: Search query (web-search syntax)
         limit: Maximum results to return
         offset: Skip first N results (for pagination)
+        year_from: Only works published in this year or later
+        year_to: Only works published in this year or earlier
 
     Returns:
         SearchResult with matching works
@@ -145,23 +130,33 @@ async def search(
         >>> results = await aio.search("machine learning", limit=10)
         >>> print(f"Found {results.total} matches")
     """
-    return await asyncio.to_thread(_search_sync, query, limit, offset)
+    return await asyncio.to_thread(
+        _search_sync, query, limit, offset, year_from=year_from, year_to=year_to
+    )
 
 
-async def count(query: str) -> int:
+async def count(
+    query: str,
+    year_from: int | None = None,
+    year_to: int | None = None,
+) -> int:
     """
     Async count of matching works.
 
     Args:
-        query: FTS5 search query
+        query: Full-text search query
+        year_from: Only works published in this year or later
+        year_to: Only works published in this year or earlier
 
     Returns:
         Number of matching works
     """
-    return await asyncio.to_thread(_count_sync, query)
+    return await asyncio.to_thread(
+        _count_sync, query, year_from=year_from, year_to=year_to
+    )
 
 
-async def get(id_or_doi: str) -> Optional[Work]:
+async def get(id_or_doi: str) -> Work | None:
     """
     Async get work by OpenAlex ID or DOI.
 
@@ -178,7 +173,7 @@ async def get(id_or_doi: str) -> Optional[Work]:
     return await asyncio.to_thread(_get_sync, id_or_doi)
 
 
-async def get_many(ids: List[str]) -> List[Work]:
+async def get_many(ids: list[str]) -> list[Work]:
     """
     Async get multiple works by OpenAlex ID or DOI.
 
@@ -215,9 +210,9 @@ async def info() -> dict:
 
 
 async def search_many(
-    queries: List[str],
+    queries: list[str],
     limit: int = 10,
-) -> List[SearchResult]:
+) -> list[SearchResult]:
     """
     Execute multiple searches concurrently.
 
@@ -238,7 +233,7 @@ async def search_many(
     return await asyncio.gather(*tasks)
 
 
-async def count_many(queries: List[str]) -> Dict[str, int]:
+async def count_many(queries: list[str]) -> dict[str, int]:
     """
     Count matches for multiple queries concurrently.
 

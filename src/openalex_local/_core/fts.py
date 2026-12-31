@@ -1,11 +1,32 @@
-"""Full-text search using FTS5."""
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# File: src/openalex_local/_core/fts.py
+"""Full-text search over the corpus, on either backend.
 
-import re as _re
+One grammar on both: web-search syntax — bare words (all required),
+``"quoted phrases"``, ``or``, and a leading ``-`` to exclude. PostgreSQL
+parses it with ``websearch_to_tsquery`` against ``works.search_vector``;
+SQLite translates it to an FTS5 expression over ``works_fts``
+(:func:`openalex_local._core.backends.sqlite.websearch_to_fts5`). Neither
+raises on malformed input.
+
+Known difference: PostgreSQL's ``english`` configuration drops stop words
+("the", "of"), FTS5 does not, so a query made only of stop words matches
+nothing on PostgreSQL and literally on SQLite. Content-word queries return
+the same works on both (pinned by the parity tests).
+
+Works whose whole title is the query come first, where the corpus has title
+hashes. The others are ordered by ``works.id`` — LIMIT/OFFSET without an ORDER BY may
+repeat or skip rows across pages.
+"""
+
 import time as _time
 from typing import List, Optional
 
 from .db import Database, get_db
 from .models import SearchResult, Work
+from .title_key import title_hash, title_key
+from .titles import has_title_hashes
 
 __all__ = [
     "search",
@@ -13,25 +34,36 @@ __all__ = [
     "search_ids",
 ]
 
+from .backends.postgres import TEXT_SEARCH_CONFIG  # noqa: E402,F401 (re-export)
 
-def _sanitize_query(query: str) -> str:
+#: At most this many works with exactly the searched title are listed first.
+_TITLES_FIRST = 100
+
+
+def _match(db: Database, query: str, year_from, year_to) -> "tuple[str, str, tuple]":
+    """``(from_sql, where_sql, params)`` for ``query`` within the years.
+
+    A work without a year is in no range of years.
     """
-    Sanitize query for FTS5.
+    source, where, params = db.backend.fts_match(query)
+    for operator, year in ((">=", year_from), ("<=", year_to)):
+        if year is not None:
+            where += f" AND w.year {operator} %s"
+            params += (int(year),)
+    return source, where, params
 
-    Handles special characters that FTS5 interprets as operators.
-    """
-    if query.startswith('"') and query.endswith('"'):
-        return query
 
-    has_hyphenated_word = _re.search(r"\w+-\w+", query)
-    has_special = _re.search(r"[/\\@#$%^&]", query)
-
-    if has_hyphenated_word or has_special:
-        words = query.split()
-        quoted = " ".join(f'"{w}"' for w in words)
-        return quoted
-
-    return query
+def _same_title(db: Database, query: str, source: str, where: str, params: tuple):
+    """The matches whose whole title is ``query``, at most ``_TITLES_FIRST``."""
+    wanted = title_hash(query)
+    if wanted is None or not has_title_hashes(db):
+        return []
+    rows = db.fetchall(
+        f"SELECT w.* FROM {source} WHERE {where} AND w.title_hash = %s "
+        "ORDER BY w.id LIMIT %s",
+        params + (wanted, _TITLES_FIRST),
+    )
+    return [row for row in rows if title_key(row["title"]) == title_key(query)]
 
 
 def search(
@@ -39,17 +71,20 @@ def search(
     limit: int = 20,
     offset: int = 0,
     db: Optional[Database] = None,
+    year_from: Optional[int] = None,
+    year_to: Optional[int] = None,
 ) -> SearchResult:
     """
     Full-text search across works.
 
-    Uses FTS5 index for fast searching across titles and abstracts.
-
     Args:
-        query: Search query (supports FTS5 syntax like AND, OR, NOT, "phrases")
+        query: Search query. Web-search syntax: bare words, "quoted
+            phrases", ``or``, and a leading ``-`` to exclude.
         limit: Maximum results to return
         offset: Skip first N results (for pagination)
         db: Database connection (uses singleton if not provided)
+        year_from: Only works published in this year or later
+        year_to: Only works published in this year or earlier
 
     Returns:
         SearchResult with matching works
@@ -62,26 +97,23 @@ def search(
         db = get_db()
 
     start = _time.perf_counter()
-    safe_query = _sanitize_query(query)
 
-    # Get total count
+    source, where, params = _match(db, query, year_from, year_to)
     count_row = db.fetchone(
-        "SELECT COUNT(*) as total FROM works_fts WHERE works_fts MATCH ?",
-        (safe_query,),
+        f"SELECT COUNT(*) AS total FROM {source} WHERE {where}", params
     )
     total = count_row["total"] if count_row else 0
 
-    # Get matching works
-    rows = db.fetchall(
-        """
-        SELECT w.*
-        FROM works_fts f
-        JOIN works w ON f.rowid = w.rowid
-        WHERE works_fts MATCH ?
-        LIMIT ? OFFSET ?
-        """,
-        (safe_query, limit, offset),
-    )
+    first = _same_title(db, query, source, where, params) if total else []
+    rows = first[offset : offset + limit]
+    if first:
+        where += f" AND w.id NOT IN ({', '.join(['%s'] * len(first))})"
+        params += tuple(row["id"] for row in first)
+    if total and len(rows) < limit:
+        rows += db.fetchall(
+            f"SELECT w.* FROM {source} WHERE {where} ORDER BY w.id LIMIT %s OFFSET %s",
+            params + (limit - len(rows), max(0, offset - len(first))),
+        )
 
     elapsed_ms = (_time.perf_counter() - start) * 1000
 
@@ -99,13 +131,20 @@ def search(
     )
 
 
-def count(query: str, db: Optional[Database] = None) -> int:
+def count(
+    query: str,
+    db: Optional[Database] = None,
+    year_from: Optional[int] = None,
+    year_to: Optional[int] = None,
+) -> int:
     """
     Count matching works without fetching results.
 
     Args:
-        query: FTS5 search query
+        query: Search query
         db: Database connection
+        year_from: Only works published in this year or later
+        year_to: Only works published in this year or earlier
 
     Returns:
         Number of matching works
@@ -113,11 +152,8 @@ def count(query: str, db: Optional[Database] = None) -> int:
     if db is None:
         db = get_db()
 
-    safe_query = _sanitize_query(query)
-    row = db.fetchone(
-        "SELECT COUNT(*) as total FROM works_fts WHERE works_fts MATCH ?",
-        (safe_query,),
-    )
+    source, where, params = _match(db, query, year_from, year_to)
+    row = db.fetchone(f"SELECT COUNT(*) AS total FROM {source} WHERE {where}", params)
     return row["total"] if row else 0
 
 
@@ -130,7 +166,7 @@ def search_ids(
     Search and return only OpenAlex IDs (faster than full search).
 
     Args:
-        query: FTS5 search query
+        query: Search query
         limit: Maximum IDs to return
         db: Database connection
 
@@ -140,26 +176,24 @@ def search_ids(
     if db is None:
         db = get_db()
 
-    safe_query = _sanitize_query(query)
+    source, where, params = db.backend.fts_match(query)
     rows = db.fetchall(
-        """
-        SELECT w.openalex_id
-        FROM works_fts f
-        JOIN works w ON f.rowid = w.rowid
-        WHERE works_fts MATCH ?
-        LIMIT ?
-        """,
-        (safe_query, limit),
+        f"SELECT w.openalex_id FROM {source} WHERE {where} ORDER BY w.id LIMIT %s",
+        params + (limit,),
     )
 
     return [row["openalex_id"] for row in rows]
 
 
-def _search_with_db(db: Database, query: str, limit: int, offset: int) -> SearchResult:
+def _search_with_db(
+    db: Database, query: str, limit: int, offset: int, **years
+) -> SearchResult:
     """Search with explicit database connection (for thread-safe async)."""
-    return search(query, limit, offset, db=db)
+    return search(query, limit, offset, db=db, **years)
 
 
-def _count_with_db(db: Database, query: str) -> int:
+def _count_with_db(db: Database, query: str, **years) -> int:
     """Count with explicit database connection (for thread-safe async)."""
-    return count(query, db=db)
+    return count(query, db=db, **years)
+
+# EOF

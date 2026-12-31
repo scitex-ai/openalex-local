@@ -23,7 +23,7 @@ DATA_DIR="${PROJECT_ROOT}/data"
 WORKS_DIR="${DATA_DIR}/snapshot/works"
 LOG_DIR="${PROJECT_ROOT}/logs"
 
-OPENALEX_S3_BASE="s3://openalex/data/works"
+OPENALEX_S3_BASE="s3://openalex/data/jsonl/works"  # 2026 layout: s3://openalex/data/<entity>/ no longer exists
 
 # SAFE SETTINGS - very conservative
 BANDWIDTH="${BANDWIDTH:-5MB/s}"      # 5 MB/s max (40 Mbps, 4% of 1Gbps)

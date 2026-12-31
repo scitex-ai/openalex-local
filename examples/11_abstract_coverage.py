@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2026-02-06 (ywatanabe)"
-# File: /home/ywatanabe/proj/openalex-local/examples/11_abstract_coverage.py
+# File: examples/11_abstract_coverage.py
 
 """Calculate abstract coverage statistics for OpenAlex Local database.
 

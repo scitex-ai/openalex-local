@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2026-02-03 (ywatanabe)"
-# File: /home/ywatanabe/proj/openalex-local/examples/05_async_search.py
+# File: examples/05_async_search.py
 
 """Async concurrent search with openalex-local.
 

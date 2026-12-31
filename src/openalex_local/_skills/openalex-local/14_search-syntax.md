@@ -8,7 +8,10 @@ tags: [openalex-local-search-syntax, openalex-local]
 
 # Search Syntax
 
-Uses SQLite FTS5 for full-text search across 284M+ works.
+Full-text search over titles and abstracts, with the syntax web search
+engines use, on both backends: PostgreSQL parses it with
+`websearch_to_tsquery`; SQLite translates it to an FTS5 query. PostgreSQL
+drops English stop words ("the", "of"); SQLite does not.
 
 ```python
 # Simple terms
@@ -18,12 +21,9 @@ search("neural network")
 search('"deep learning"')
 
 # Boolean operators
-search("EEG AND epilepsy")
-search("fMRI OR PET")
-search("CRISPR NOT bacteria")
-
-# Prefix search
-search("neuro*")
+search("EEG epilepsy")        # both terms
+search("fMRI or PET")
+search("CRISPR -bacteria")    # leading - excludes
 ```
 
 ## Async API

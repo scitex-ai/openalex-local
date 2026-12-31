@@ -1,5 +1,5 @@
 """
-OpenAlex Local - Local OpenAlex database with 284M+ works and semantic search.
+OpenAlex Local - Local OpenAlex database with 284M+ works and full-text search.
 
 Example:
     >>> from openalex_local import search, get
@@ -23,12 +23,14 @@ from ._core import (
     enrich,
     enrich_ids,
     exists,
+    find_by_title,
     get,
     get_many,
     get_mode,
     info,
     save,
     search,
+    update,
 )
 
 # Jobs module (public functions only)
@@ -45,10 +47,13 @@ __all__ = [
     # Core functions
     "search",
     "count",
+    "find_by_title",
     "get",
     "get_many",
     "exists",
     "info",
+    # Maintenance
+    "update",
     # Enrich functions
     "enrich",
     "enrich_ids",

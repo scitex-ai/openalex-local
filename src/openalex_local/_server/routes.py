@@ -14,7 +14,7 @@ except ImportError:  # fastapi/pydantic absent — this module is imported only
     Query = None  # type: ignore[assignment]
     BaseModel = object  # type: ignore[assignment]
 
-from .._core import fts
+from .._core import fts, titles
 from .._core.db import get_db
 from .._core.models import Work
 
@@ -50,6 +50,17 @@ class SearchResponse(BaseModel):
     total: int
     returned: int
     elapsed_ms: float
+    #: The year bounds, sent back so that a client can tell they were used.
+    year_from: Optional[int] = None
+    year_to: Optional[int] = None
+    results: List[WorkResponse]
+
+
+class TitleResponse(BaseModel):
+    """Works that share one exact title."""
+
+    title: str
+    returned: int
     results: List[WorkResponse]
 
 
@@ -91,25 +102,30 @@ def _work_to_response(work: Work) -> WorkResponse:
 
 @router.get("/works", response_model=SearchResponse)
 def search_works(
-    q: str = Query(..., description="Search query (FTS5 syntax supported)"),
+    q: str = Query(..., description="Search query (web-search syntax)"),
     limit: int = Query(20, ge=1, description="Max results"),
     offset: int = Query(0, ge=0, description="Skip first N results"),
+    year_from: Optional[int] = Query(None, description="First year of publication"),
+    year_to: Optional[int] = Query(None, description="Last year of publication"),
 ):
     """
     Full-text search across works.
 
-    Uses FTS5 index for fast searching across titles and abstracts.
-    Supports FTS5 query syntax like AND, OR, NOT, "exact phrases".
+    Uses the corpus full-text index over titles and abstracts.
+    Web-search syntax: bare words, "exact phrases", `or`, leading `-`.
 
     Examples:
         /works?q=machine learning
         /works?q="neural network" AND hippocampus
         /works?q=CRISPR&limit=20
+        /works?q=CRISPR&year_from=2020&year_to=2024
     """
     start = time.perf_counter()
 
     try:
-        results = fts.search(q, limit=limit, offset=offset)
+        results = fts.search(
+            q, limit=limit, offset=offset, year_from=year_from, year_to=year_to
+        )
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Search error: {e}")
 
@@ -120,7 +136,28 @@ def search_works(
         total=results.total,
         returned=len(results.works),
         elapsed_ms=round(elapsed_ms, 2),
+        year_from=year_from,
+        year_to=year_to,
         results=[_work_to_response(w) for w in results.works],
+    )
+
+
+@router.get("/titles", response_model=TitleResponse)
+def find_by_title(
+    title: str = Query(..., description="The whole title"),
+    limit: int = Query(10, ge=1, le=100, description="Max results"),
+):
+    """
+    Works whose whole title is this one, without case and punctuation.
+
+    Examples:
+        /titles?title=The Protein Data Bank
+    """
+    found = titles.find_by_title(title, limit)
+    return TitleResponse(
+        title=title,
+        returned=len(found),
+        results=[_work_to_response(work) for work in found],
     )
 
 

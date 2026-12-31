@@ -47,11 +47,13 @@ def search(
     with_abstracts: bool = False,
     save_path: str | None = None,
     save_format: str = "json",
+    year_from: int | None = None,
+    year_to: int | None = None,
 ) -> str:
     """Search for academic works by title, abstract, or authors.
 
-    Uses FTS5 full-text search index for fast searching across 284M+ papers.
-    Supports FTS5 query syntax: AND, OR, NOT, "exact phrases".
+    Uses the corpus full-text index for fast searching across 284M+ papers.
+    Web-search syntax: bare words, "exact phrases", `or`, leading `-`.
 
     Args:
         query: Search query (e.g., "machine learning", "CRISPR", "neural network AND hippocampus")
@@ -60,6 +62,8 @@ def search(
         with_abstracts: Include abstracts in results (default: False)
         save_path: Optional file path to save results (e.g., "results.json", "papers.bib")
         save_format: Output format for save_path: "text", "json", or "bibtex" (default: "json")
+        year_from: Only works published in this year or later
+        year_to: Only works published in this year or earlier
 
     Returns:
         JSON string with search results including total count and matching works.
@@ -70,7 +74,9 @@ def search(
         search("neural network AND memory", with_abstracts=True)
         search("epilepsy", save_path="epilepsy.bib", save_format="bibtex")
     """
-    results = _search(query, limit=limit, offset=offset)
+    results = _search(
+        query, limit=limit, offset=offset, year_from=year_from, year_to=year_to
+    )
 
     # Save to file if requested
     saved_path = None
@@ -165,7 +171,7 @@ def search_by_id(
 
 
 def status() -> str:
-    """Report local OpenAlex database status — path, work count (should be ~284M), FTS5 index size, and access mode (local / remote). Use when the user asks "is the OpenAlex db ready?", "how many papers do I have?", "check openalex-local status", "is the FTS index built?", or before running a search to verify the db is usable.
+    """Report local OpenAlex corpus status — address, work count (should be ~284M), full-text index size, and access mode (local / remote). Use when the user asks "is the OpenAlex db ready?", "how many papers do I have?", "check openalex-local status", "is the FTS index built?", or before running a search to verify the db is usable.
 
     Returns:
         JSON string with database path, work count, FTS index count.

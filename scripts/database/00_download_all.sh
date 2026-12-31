@@ -27,7 +27,7 @@ SNAPSHOT_DIR="${DATA_DIR}/snapshot"
 WORKS_DIR="${SNAPSHOT_DIR}/works"
 LOG_DIR="${PROJECT_ROOT}/logs"
 
-OPENALEX_S3_BASE="s3://openalex/data"
+OPENALEX_S3_BASE="s3://openalex/data/jsonl"  # 2026 layout: s3://openalex/data/<entity>/ no longer exists
 
 # Colors
 RED='\033[0;31m'
@@ -121,13 +121,13 @@ download_manifest() {
     log "Downloading manifest..."
     mkdir -p "$WORKS_DIR"
 
-    aws s3 cp "${OPENALEX_S3_BASE}/works/manifest" "$WORKS_DIR/manifest" --no-sign-request
+    aws s3 cp "${OPENALEX_S3_BASE}/works/manifest.json" "$WORKS_DIR/manifest.json" --no-sign-request
 
-    if [[ -f "$WORKS_DIR/manifest" ]]; then
-        ok "Manifest saved to: $WORKS_DIR/manifest"
+    if [[ -f "$WORKS_DIR/manifest.json" ]]; then
+        ok "Manifest saved to: $WORKS_DIR/manifest.json"
 
         # Parse manifest for info
-        FILE_COUNT=$(grep -c '"url"' "$WORKS_DIR/manifest" 2>/dev/null || echo "?")
+        FILE_COUNT=$(grep -c '"url"' "$WORKS_DIR/manifest.json" 2>/dev/null || echo "?")
         echo ""
         echo "Manifest summary:"
         echo "  Files to download: $FILE_COUNT"
@@ -231,8 +231,8 @@ show_status() {
         echo "Files: $GZ_COUNT"
         echo "Size: $TOTAL_SIZE"
 
-        if [[ -f "$WORKS_DIR/manifest" ]]; then
-            EXPECTED=$(grep -c '"url"' "$WORKS_DIR/manifest" 2>/dev/null || echo "?")
+        if [[ -f "$WORKS_DIR/manifest.json" ]]; then
+            EXPECTED=$(grep -c '"url"' "$WORKS_DIR/manifest.json" 2>/dev/null || echo "?")
             echo "Expected: $EXPECTED files"
 
             if [[ "$GZ_COUNT" -lt "$EXPECTED" ]]; then

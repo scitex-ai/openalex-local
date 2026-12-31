@@ -1,73 +1,85 @@
 #!/usr/bin/env python3
-# Timestamp: 2026-01-29
-"""Configuration for openalex_local."""
+# -*- coding: utf-8 -*-
+# File: src/openalex_local/_core/config.py
+"""Configuration for openalex_local.
+
+WHICH CORPUS is resolved in exactly one place,
+:func:`openalex_local._core.target.resolve_target`: explicit value, then
+environment, then project and user ``config.yaml``, then the default
+(SQLite at ``<runtime>/openalex.db``). The PostgreSQL backend has no
+default DSN: without one it raises ``MissingDsnError``.
+
+This module only caches that answer per process and holds the access mode
+(direct database vs HTTP relay).
+"""
 
 import os as _os
-from pathlib import Path as _Path
 from typing import Optional as _Optional
 
-# Default database locations (checked in order). Anchored on multiple
-# roots so the DB is found regardless of which directory the caller
-# (pytest, CLI, MCP server) is invoked from. Hardcoded user-specific
-# paths (e.g. `/mnt/nas_ug/...`) were removed in favour of generic
-# repo-anchored / CWD-relative / home-cache locations — set
-# `OPENALEX_LOCAL_DB` explicitly when the DB lives somewhere else.
-DEFAULT_DB_PATHS = [
-    # CWD-relative — works when the user runs commands from the repo root.
-    _Path.cwd() / "data" / "openalex.db",
-    # Repo-relative — works regardless of CWD (e.g. when scitex-dev
-    # invokes openalex-local from `~/proj/scitex-dev/`). Anchored on
-    # this source file: <repo>/src/openalex_local/_core/config.py.
-    _Path(__file__).resolve().parents[3] / "data" / "openalex.db",
-    # Canonical scitex runtime location.
-    _Path.home() / ".scitex" / "openalex-local" / "runtime" / "openalex.db",
-    # Legacy user-state cache directory (back-compat, will be removed).
-    _Path.home() / ".openalex_local" / "openalex.db",
-]
+from .target import CorpusTarget as _CorpusTarget
+from .target import resolve_target as _resolve_target
 
+#: The package short name the store primitive keys runtime state on.
+PKG = "openalex_local"
 
-def get_db_path() -> _Path:
-    """Get database path from environment or auto-detect."""
-    env_path = _os.environ.get("OPENALEX_LOCAL_DB")
-    if env_path:
-        path = _Path(env_path)
-        if path.exists():
-            return path
-        raise FileNotFoundError(f"OPENALEX_LOCAL_DB path not found: {env_path}")
-
-    for path in DEFAULT_DB_PATHS:
-        if path.exists():
-            return path
-
-    raise FileNotFoundError(
-        "OpenAlex database not found. Set OPENALEX_LOCAL_DB environment variable."
-    )
-
+#: The corpus store's name within this package (PostgreSQL default DSN).
+CORPUS_STORE = "corpus"
 
 DEFAULT_PORT = 31292
 DEFAULT_HOST = "0.0.0.0"
 
 
+def corpus_target() -> _CorpusTarget:
+    """The resolved corpus for this process (backend, location, schema)."""
+    return Config.get_target()
+
+
+def get_dsn() -> str:
+    """The corpus location: a SQLite path or a PostgreSQL DSN."""
+    return Config.get_target().location
+
+
 class Config:
     """Configuration container."""
 
-    _db_path: _Optional[_Path] = None
+    _target: _Optional[_CorpusTarget] = None
     _api_url: _Optional[str] = None
     _mode: str = "auto"  # "auto", "db", or "http"
 
     @classmethod
-    def get_db_path(cls) -> _Path:
-        if cls._db_path is None:
-            cls._db_path = get_db_path()
-        return cls._db_path
+    def get_target(cls) -> _CorpusTarget:
+        if cls._target is None:
+            cls._target = _resolve_target()
+        return cls._target
 
     @classmethod
-    def set_db_path(cls, path: str) -> None:
-        p = _Path(path)
-        if not p.exists():
-            raise FileNotFoundError(f"Database not found: {path}")
-        cls._db_path = p
+    def target_for(cls, location: str) -> _CorpusTarget:
+        """Resolve an explicit path-or-DSN (schema still from config)."""
+        return _resolve_target(location=location)
+
+    @classmethod
+    def set_target(cls, target: _CorpusTarget) -> None:
+        cls._target = target
         cls._mode = "db"
+
+    @classmethod
+    def get_dsn(cls) -> str:
+        return cls.get_target().location
+
+    @classmethod
+    def set_dsn(cls, dsn: str) -> None:
+        """Point this process at an explicit corpus, and switch to db mode.
+
+        Accepts a PostgreSQL DSN (``postgresql://...``, selects the
+        postgresql backend) or a filesystem path (selects sqlite).
+        """
+        if not dsn or not str(dsn).strip():
+            raise ValueError(
+                "empty corpus location. Pass a SQLite file path or a "
+                "PostgreSQL connection string, or leave it unset and let "
+                "the config decide (OPENALEX_LOCAL_BACKEND etc.)."
+            )
+        cls.set_target(cls.target_for(str(dsn).strip()))
 
     @classmethod
     def get_api_url(cls) -> str:
@@ -110,19 +122,16 @@ class Config:
             if cls._api_url or _os.environ.get("OPENALEX_LOCAL_API_URL"):
                 return "http"
 
-            # Check if local database exists
-            try:
-                get_db_path()
-                return "db"
-            except FileNotFoundError:
-                # No local DB, try http
-                return "http"
+            # Check whether the corpus is actually reachable and populated.
+            from .db import corpus_available
+
+            return "db" if corpus_available() else "http"
 
         return cls._mode
 
     @classmethod
     def reset(cls) -> None:
-        cls._db_path = None
+        cls._target = None
         cls._api_url = None
         cls._mode = "auto"
 

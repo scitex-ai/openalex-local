@@ -1,12 +1,18 @@
-"""Tests for openalex_local._core.config module."""
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# File: tests/test_config.py
+"""Tests for openalex_local._core.config.
+
+Corpus RESOLUTION (backend, path/DSN, schema; env and config files) is
+tested in ``test_target_config.py``; this file covers the per-process cache
+and the access mode.
+"""
 
 import os
-import tempfile
-from pathlib import Path
 
 import pytest
 
-from openalex_local._core.config import Config, get_db_path
+from openalex_local._core.config import Config
 
 
 class TestConfig:
@@ -18,7 +24,6 @@ class TestConfig:
         # Clear environment variables
         self._original_env = {}
         for key in [
-            "OPENALEX_LOCAL_DB",
             "OPENALEX_LOCAL_API_URL",
             "OPENALEX_LOCAL_MODE",
         ]:
@@ -39,22 +44,6 @@ class TestConfig:
         mode = Config._mode
         # Assert
         assert mode == "auto"
-
-    def test_get_mode_returns_db_when_db_file_exists(self):
-        """Test that mode returns db when the database file exists."""
-        # Arrange
-        with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as f:
-            temp_path = f.name
-        os.environ["OPENALEX_LOCAL_DB"] = temp_path
-        Config.reset()
-        # Act
-        try:
-            mode = Config.get_mode()
-        finally:
-            os.unlink(temp_path)
-            os.environ.pop("OPENALEX_LOCAL_DB", None)
-        # Assert
-        assert mode == "db"
 
     def test_get_mode_returns_http_when_api_url_env_set(self):
         """Test that mode is http when OPENALEX_LOCAL_API_URL is set."""
@@ -102,52 +91,52 @@ class TestConfig:
         # Assert
         assert url == "http://custom:9999"
 
-    def test_set_db_path_returns_existing_path(self):
-        """Test set_db_path stores a path to an existing file."""
+    def test_set_dsn_stores_the_dsn(self):
+        """Test set_dsn records the supplied connection string."""
         # Arrange
-        with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as f:
-            temp_path = f.name
+        chosen = "postgresql://reader@example.invalid:55432/scitex"
         # Act
-        try:
-            Config.set_db_path(temp_path)
-            stored = Config.get_db_path()
-        finally:
-            os.unlink(temp_path)
+        Config.set_dsn(chosen)
+        stored = Config.get_dsn()
         # Assert
-        assert stored == Path(temp_path)
+        assert stored == chosen
 
-    def test_set_db_path_with_existing_file_sets_mode_db(self):
-        """Test set_db_path with an existing file switches mode to db."""
+    def test_set_dsn_switches_mode_to_db(self):
+        """Test set_dsn switches the mode to db."""
         # Arrange
-        with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as f:
-            temp_path = f.name
+        Config.set_dsn("postgresql://reader@example.invalid:55432/scitex")
         # Act
-        try:
-            Config.set_db_path(temp_path)
-            mode = Config.get_mode()
-        finally:
-            os.unlink(temp_path)
+        mode = Config.get_mode()
         # Assert
         assert mode == "db"
 
-    def test_set_db_path_with_nonexistent_file_raises(self):
-        """Test set_db_path raises FileNotFoundError for a missing file."""
+    def test_set_dsn_with_a_path_selects_the_sqlite_backend(self):
+        """A filesystem path names a SQLite corpus (the default backend)."""
         # Arrange
-        missing = "/nonexistent/path/to/db.db"
+        path = "/data/openalex.db"
         # Act
-        ctx = pytest.raises(FileNotFoundError)
+        Config.set_dsn(path)
+        # Assert
+        assert (Config.get_target().backend, Config.get_dsn()) == ("sqlite", path)
+
+    def test_set_dsn_refuses_an_empty_value(self):
+        """An empty setting is a mistake, not a request for the default."""
+        # Arrange
+        empty = "   "
+        # Act
+        ctx = pytest.raises(ValueError)
         # Assert
         with ctx:
-            Config.set_db_path(missing)
+            Config.set_dsn(empty)
 
-    def test_reset_clears_db_path(self):
-        """Test that reset clears the stored db path."""
+    def test_reset_clears_the_dsn(self):
+        """Test that reset clears the stored DSN."""
         # Arrange
-        Config.set_api_url("http://test:1234")
+        Config.set_dsn("postgresql://reader@example.invalid:55432/scitex")
         # Act
         Config.reset()
         # Assert
-        assert Config._db_path is None
+        assert Config._target is None
 
     def test_reset_clears_api_url(self):
         """Test that reset clears the stored API URL."""
@@ -168,38 +157,4 @@ class TestConfig:
         assert Config._mode == "auto"
 
 
-class TestGetDbPath:
-    """Test get_db_path function."""
-
-    def setup_method(self):
-        """Clear environment before each test."""
-        self._original_db = os.environ.pop("OPENALEX_LOCAL_DB", None)
-
-    def teardown_method(self):
-        """Restore environment after each test."""
-        if self._original_db is not None:
-            os.environ["OPENALEX_LOCAL_DB"] = self._original_db
-
-    def test_get_db_path_returns_existing_env_path(self):
-        """Test get_db_path returns the env path when it exists."""
-        # Arrange
-        with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as f:
-            temp_path = f.name
-        os.environ["OPENALEX_LOCAL_DB"] = temp_path
-        # Act
-        try:
-            resolved = get_db_path()
-        finally:
-            os.unlink(temp_path)
-        # Assert
-        assert resolved == Path(temp_path)
-
-    def test_get_db_path_raises_when_env_path_missing(self):
-        """Test get_db_path raises FileNotFoundError for a missing env path."""
-        # Arrange
-        os.environ["OPENALEX_LOCAL_DB"] = "/nonexistent/path.db"
-        # Act
-        ctx = pytest.raises(FileNotFoundError)
-        # Assert
-        with ctx:
-            get_db_path()
+# EOF

@@ -17,6 +17,28 @@ from .._core.config import DEFAULT_PORT
 DEFAULT_API_URL = f"http://localhost:{DEFAULT_PORT}"
 
 
+def _work_from_item(item: Dict[str, Any]) -> Work:
+    """Convert one work of an API response to a Work (every field it has)."""
+    return Work(
+        openalex_id=item.get("openalex_id", ""),
+        doi=item.get("doi"),
+        title=item.get("title"),
+        authors=item.get("authors", []),
+        year=item.get("year"),
+        source=item.get("source"),
+        issn=item.get("issn"),
+        volume=item.get("volume"),
+        issue=item.get("issue"),
+        pages=item.get("pages"),
+        abstract=item.get("abstract"),
+        cited_by_count=item.get("cited_by_count"),
+        concepts=item.get("concepts", []),
+        topics=item.get("topics", []),
+        is_oa=item.get("is_oa", False),
+        oa_url=item.get("oa_url"),
+    )
+
+
 class RemoteClient:
     """
     HTTP client for OpenAlex Local API server.
@@ -103,6 +125,8 @@ class RemoteClient:
         query: str,
         limit: int = 20,
         offset: int = 0,
+        year_from: Optional[int] = None,
+        year_to: Optional[int] = None,
     ) -> SearchResult:
         """
         Search for works.
@@ -111,14 +135,21 @@ class RemoteClient:
             query: Full-text search query
             limit: Maximum results (default: 20)
             offset: Skip first N results for pagination
+            year_from: Only works published in this year or later
+            year_to: Only works published in this year or earlier
 
         Returns:
             SearchResult with matching works
+
+        Raises:
+            ConnectionError: the server is too old to filter by year
         """
         params = {
             "q": query,
             "limit": limit,
             "offset": offset,
+            "year_from": year_from,
+            "year_to": year_to,
         }
 
         data = self._request("/works", params)
@@ -126,27 +157,16 @@ class RemoteClient:
         if not data:
             return SearchResult(works=[], total=0, query=query, elapsed_ms=0.0)
 
+        # An old server ignores the bounds and answers with works of all years.
+        if (data.get("year_from"), data.get("year_to")) != (year_from, year_to):
+            raise ConnectionError(
+                f"The server at {self.base_url} cannot filter by year. "
+                "Update openalex-local there."
+            )
+
         works = []
         for item in data.get("results", []):
-            work = Work(
-                openalex_id=item.get("openalex_id", ""),
-                doi=item.get("doi"),
-                title=item.get("title"),
-                authors=item.get("authors", []),
-                year=item.get("year"),
-                source=item.get("source"),
-                issn=item.get("issn"),
-                volume=item.get("volume"),
-                issue=item.get("issue"),
-                pages=item.get("pages"),
-                abstract=item.get("abstract"),
-                cited_by_count=item.get("cited_by_count"),
-                concepts=item.get("concepts", []),
-                topics=item.get("topics", []),
-                is_oa=item.get("is_oa", False),
-                oa_url=item.get("oa_url"),
-            )
-            works.append(work)
+            works.append(_work_from_item(item))
 
         return SearchResult(
             works=works,
@@ -154,6 +174,21 @@ class RemoteClient:
             query=query,
             elapsed_ms=data.get("elapsed_ms", 0.0),
         )
+
+    def find_by_title(self, title: str, limit: int = 10) -> List[Work]:
+        """
+        Get the works whose whole title is ``title``.
+
+        Raises:
+            ConnectionError: the server is too old to look up titles
+        """
+        data = self._request("/titles", {"title": title, "limit": limit})
+        if data is None:  # 404: no title found is an empty list, not this
+            raise ConnectionError(
+                f"The server at {self.base_url} cannot look up titles. "
+                "Update openalex-local there."
+            )
+        return [_work_from_item(item) for item in data["results"]]
 
     def get(self, id_or_doi: str) -> Optional[Work]:
         """
@@ -169,24 +204,7 @@ class RemoteClient:
         if not data or "error" in data:
             return None
 
-        return Work(
-            openalex_id=data.get("openalex_id", ""),
-            doi=data.get("doi"),
-            title=data.get("title"),
-            authors=data.get("authors", []),
-            year=data.get("year"),
-            source=data.get("source"),
-            issn=data.get("issn"),
-            volume=data.get("volume"),
-            issue=data.get("issue"),
-            pages=data.get("pages"),
-            abstract=data.get("abstract"),
-            cited_by_count=data.get("cited_by_count"),
-            concepts=data.get("concepts", []),
-            topics=data.get("topics", []),
-            is_oa=data.get("is_oa", False),
-            oa_url=data.get("oa_url"),
-        )
+        return _work_from_item(data)
 
     def get_many(self, ids: List[str]) -> List[Work]:
         """
@@ -210,20 +228,7 @@ class RemoteClient:
             with urllib.request.urlopen(req, timeout=self.timeout) as response:
                 result = json.loads(response.read().decode("utf-8"))
 
-            works = []
-            for item in result.get("results", []):
-                work = Work(
-                    openalex_id=item.get("openalex_id", ""),
-                    doi=item.get("doi"),
-                    title=item.get("title"),
-                    authors=item.get("authors", []),
-                    year=item.get("year"),
-                    source=item.get("source"),
-                    abstract=item.get("abstract"),
-                    cited_by_count=item.get("cited_by_count"),
-                )
-                works.append(work)
-            return works
+            return [_work_from_item(i) for i in result.get("results", [])]
         except Exception:
             # Fallback to individual lookups
             works = []

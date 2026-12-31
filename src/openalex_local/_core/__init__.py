@@ -9,6 +9,7 @@ from .api import (
     enrich,
     enrich_ids,
     exists,
+    find_by_title,
     get,
     get_many,
     get_mode,
@@ -16,15 +17,19 @@ from .api import (
     search,
 )
 from .export import SUPPORTED_FORMATS, save
+from .update import update
 
 __all__ = [
     # Core functions
     "search",
     "count",
+    "find_by_title",
     "get",
     "get_many",
     "exists",
     "info",
+    # Maintenance
+    "update",
     # Enrich functions
     "enrich",
     "enrich_ids",
