@@ -15,6 +15,7 @@ from .api import (
     get_mode,
     info,
     search,
+    search_many,
 )
 from .export import SUPPORTED_FORMATS, save
 from .update import update
@@ -22,6 +23,7 @@ from .update import update
 __all__ = [
     # Core functions
     "search",
+    "search_many",
     "count",
     "find_by_title",
     "get",

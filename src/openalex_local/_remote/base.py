@@ -11,6 +11,7 @@ import urllib.error
 from typing import List, Optional, Dict, Any
 
 from .._core.models import Work, SearchResult
+from .._core.search_trace import RecordPath, record_search, search_time
 from .._core.config import DEFAULT_PORT
 
 # Default URL uses SCITEX port convention
@@ -127,6 +128,8 @@ class RemoteClient:
         offset: int = 0,
         year_from: Optional[int] = None,
         year_to: Optional[int] = None,
+        *,
+        record_path: RecordPath | None = None,
     ) -> SearchResult:
         """
         Search for works.
@@ -137,6 +140,7 @@ class RemoteClient:
             offset: Skip first N results for pagination
             year_from: Only works published in this year or later
             year_to: Only works published in this year or earlier
+            record_path: Optional path for a new JSON record on the client
 
         Returns:
             SearchResult with matching works
@@ -152,13 +156,11 @@ class RemoteClient:
             "year_to": year_to,
         }
 
-        data = self._request("/works", params)
-
-        if not data:
-            return SearchResult(works=[], total=0, query=query, elapsed_ms=0.0)
+        searched_at = search_time() if record_path is not None else None
+        data = self._request("/works", params) or {}
 
         # An old server ignores the bounds and answers with works of all years.
-        if (data.get("year_from"), data.get("year_to")) != (year_from, year_to):
+        if data and (data.get("year_from"), data.get("year_to")) != (year_from, year_to):
             raise ConnectionError(
                 f"The server at {self.base_url} cannot filter by year. "
                 "Update openalex-local there."
@@ -168,12 +170,18 @@ class RemoteClient:
         for item in data.get("results", []):
             works.append(_work_from_item(item))
 
-        return SearchResult(
+        result = SearchResult(
             works=works,
             total=data.get("total", len(works)),
             query=query,
             elapsed_ms=data.get("elapsed_ms", 0.0),
+            database_version=data.get("database_version"),
+            last_sync_date=data.get("last_sync_date"),
+            newest_publication_date=data.get("newest_publication_date"),
         )
+        if record_path is not None and searched_at is not None:
+            return record_search(result, record_path, searched_at)
+        return result
 
     def find_by_title(self, title: str, limit: int = 10) -> List[Work]:
         """

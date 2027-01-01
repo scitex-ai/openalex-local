@@ -22,6 +22,66 @@ Basic Search
    for work in results:
        print(f"- {work.title} ({work.year})")
 
+Corpus dates
+^^^^^^^^^^^^
+
+Every full-text search result includes three dates, even if the query
+finds no matches.
+
+- ``database_version`` is the release date of the OpenAlex snapshot used
+  to build the corpus.
+- ``last_sync_date`` is the newest OpenAlex data date synced into that
+  corpus. An incremental update can move it past the snapshot date.
+- ``newest_publication_date`` is the latest publication date recorded
+  across the whole corpus, including papers outside the current search.
+
+Missing dates are returned as ``None`` in Python and ``null`` in JSON.
+
+Search several expressions
+^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. code-block:: python
+
+   from openalex_local import search_many
+
+   results = search_many(
+       ["marine heatwaves", "ocean warming"],
+       limit=20,
+       year_from=2020,
+   )
+   print(f"Returned {results.total} distinct papers")
+
+Each expression uses the same filters. The limit and offset apply
+separately to each expression. The merged list follows the order of
+the supplied expressions and keeps a paper only on its first appearance.
+The total counts the distinct papers returned from those pages. For an
+async call, use ``await aio.search_many(queries, merge=True)``.
+
+Trace a search
+^^^^^^^^^^^^^^
+
+Search recording is off by default. Pass ``record_path`` to ``search()``
+or ``search_many()``, or use ``openalex-local search QUERY --record FILE``.
+Choose a new file in an existing directory. Python returns the path in
+``results.trace_path``. The file contains the OpenAlex snapshot version,
+sync date, UTC search time, and returned paper IDs. It includes the
+search expressions exactly as entered because you requested a record.
+The package adds no machine names or filesystem paths to the JSON.
+With an HTTP relay, only the calling machine can write the record.
+
+With Clew installed and its store configured, run the search in a Clew
+session to trace the record back to that session.
+
+.. code-block:: python
+
+   import scitex_clew as clew
+   from openalex_local import search
+
+   with clew.session():
+       results = search("marine heatwaves", limit=10, record_path="heatwaves.json")
+
+   print(clew.chain(results.trace_path))
+
 Get by ID or DOI
 ^^^^^^^^^^^^^^^^
 
@@ -62,16 +122,15 @@ Configuration
 
 .. code-block:: python
 
-   from openalex_local import configure, configure_http, get_mode
+   from openalex_local import configure, get_mode
 
    # Point at a corpus other than this host's
    configure("postgresql://reader@host:55432/scitex")
 
-   # Configure HTTP mode
-   configure_http("http://localhost:31292")
-
    # Check current mode
    print(get_mode())  # "db" or "http"
+
+See :doc:`http_api` to connect to a relay.
 
 CLI Usage
 ---------
@@ -116,7 +175,8 @@ For Claude Desktop or other MCP clients:
 
 Available MCP tools:
 
-- ``search`` - Full-text search
+- ``search`` - Full-text search. Pass one expression or a list in
+  ``query`` to merge the results by OpenAlex ID.
 - ``search_by_id`` - Get work by ID or DOI
 - ``status`` - Database statistics
 - ``enrich_ids`` - Batch lookup

@@ -23,6 +23,7 @@ from __future__ import annotations
 import json as _json
 import threading as _threading
 from contextlib import contextmanager as _contextmanager
+from functools import cached_property as _cached_property
 from typing import Any, Dict, Generator, List, Optional
 
 from .backends import Backend as _Backend
@@ -247,6 +248,16 @@ class Database:
         """The corpus's recorded build metadata (``{}`` when none)."""
         return self.backend.read_meta(self.conn)
 
+    @_cached_property
+    def legacy_newest_publication_date(self) -> Optional[str]:
+        """Read older corpora once per connection when no date was saved."""
+        from .state import LATEST_PUBLICATION_SQL
+
+        columns = self.execute("SELECT * FROM works LIMIT 0").description
+        if not any(column[0] == "publication_date" for column in columns):
+            return None
+        return self.fetchone(LATEST_PUBLICATION_SQL)["newest"] or None
+
     def has_sources_table(self) -> bool:
         """Check if sources table exists."""
         return self.has_table("sources")
@@ -314,5 +325,6 @@ def connection(dsn: Optional[str] = None) -> Generator[Database, None, None]:
         yield db
     finally:
         db.close()
+
 
 # EOF

@@ -24,6 +24,9 @@ Recorded keys (written by ``openalex-local db build``):
 from __future__ import annotations
 
 
+LATEST_PUBLICATION_SQL = "SELECT MAX(publication_date) AS newest FROM works"
+
+
 __all__ = ["get_metadata", "read_all", "set_metadata"]
 
 

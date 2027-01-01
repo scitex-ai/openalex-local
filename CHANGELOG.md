@@ -5,6 +5,22 @@ All notable changes to `openalex-local` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+- Fetch a small Gaia BH3 corpus from OpenAlex with `fetch-sample` and search
+  it offline with `--db`. Python callers can use `fetch_sample()`.
+
+- Full-text search results report the OpenAlex snapshot version, the last
+  synced data date, and the newest publication date in the corpus.
+- Opt in to a local JSON search record with Python's `record_path`
+  or the CLI's `--record FILE`. It includes the database version, sync
+  date, search time, entered expressions, and returned OpenAlex IDs.
+  An active Clew session registers it as a run output. The HTTP server
+  never writes search records.
+- Search several expressions at once and merge the returned pages by
+  OpenAlex ID. Use Python's `search_many()`, repeat `--also` at the CLI,
+  or supply a list to the MCP `search` tool.
+
 ## [0.9.0] - 2026-12-31
 
 - SQLite is the default. To use an existing file, set `OPENALEX_LOCAL_SQLITE_PATH`.

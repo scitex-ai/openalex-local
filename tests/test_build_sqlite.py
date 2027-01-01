@@ -334,3 +334,146 @@ class TestPromoteAndRollback:
 
 
 # EOF
+
+
+def test_search_reports_corpus_freshness_even_without_matches(built):
+    # Arrange
+    expected = {
+        "database_version": "2026-10-14",
+        "last_sync_date": "2026-10-14",
+        "newest_publication_date": "2021-01-01",
+    }
+    # Act
+    result = fts.search("nohit")
+    # Assert
+    assert (result.total, result.corpus_metadata()) == (0, expected)
+
+
+def test_search_year_filter_does_not_change_corpus_freshness(built):
+    # Arrange
+    expected = "2021-01-01"
+    # Act
+    result = fts.search("neural", year_to=2019)
+    # Assert
+    assert result.newest_publication_date == expected
+
+
+def test_search_reads_publication_date_from_an_older_corpus(built):
+    # Arrange
+    from openalex_local._core.db import Database
+
+    with Database(readonly=False) as db:
+        db.execute("DELETE FROM _metadata WHERE key = %s", ("newest_publication_date",))
+    # Act
+    result = fts.search("neural")
+    # Assert
+    assert result.newest_publication_date == "2021-01-01"
+
+
+def test_search_without_record_path_creates_no_file(built, tmp_path):
+    # Arrange
+    from click.testing import CliRunner
+
+    from openalex_local import search, search_many
+    from openalex_local._cli.cli import cli
+
+    before = set(tmp_path.rglob("*"))
+    # Act
+    search("neural")
+    search_many(["neural", "hippocampus"])
+    asyncio.run(aio.search("neural"))
+    response = CliRunner().invoke(cli, ["search", "neural"])
+    # Assert
+    assert (response.exit_code, set(tmp_path.rglob("*"))) == (0, before)
+
+
+def test_search_trace_is_a_clew_run_output(built, pg_dsn):
+    # Arrange
+    from openalex_local import search
+
+    clew = pytest.importorskip("scitex_clew")
+    # Act
+    with clew.project_store(pg_dsn, project_scope=str(built.parent)):
+        with clew.session() as run:
+            result = search("neural", record_path=built.parent / "clew.json")
+        chain = clew.chain(result.trace_path)
+    # Assert
+    assert [entry.session_id for entry in chain.runs] == [run.session_id]
+
+
+def test_search_many_merges_by_openalex_id_in_query_order(built, tmp_path):
+    # Arrange
+    import json
+    from openalex_local import search_many
+
+    queries = ["hippocampus", "neural or hippocampus", "hippocampus"]
+    path = tmp_path / "batch.json"
+    before = set(tmp_path.rglob("*"))
+    # Act
+    results = search_many(queries, record_path=path)
+    trace = json.loads(path.read_text())
+    # Assert
+    assert (
+        [paper.openalex_id for paper in results],
+        results.total,
+        trace["queries"],
+        trace["paper_ids"],
+        set(tmp_path.rglob("*")) - before,
+    ) == (["W2", "W4", "W1"], 3, queries, ["W2", "W4", "W1"], {path})
+
+
+def test_search_many_limits_each_query_and_filters_by_year(built):
+    # Arrange
+    from openalex_local import search_many
+
+    # Act
+    results = search_many(["neural", "hippocampus"], limit=1, year_from=2020)
+    # Assert
+    assert [paper.openalex_id for paper in results] == ["W2"]
+
+
+def test_mcp_search_merges_a_list_of_expressions(built):
+    # Arrange
+    import json
+    from openalex_local._cli.mcp_server import search
+
+    # Act
+    result = json.loads(search(["neural", "neural or hippocampus"]))
+    # Assert
+    assert [paper["openalex_id"] for paper in result["works"]] == ["W1", "W2", "W4"]
+
+
+def test_async_search_many_can_merge(built):
+    # Arrange
+    queries = ["neural", "neural or hippocampus"]
+    # Act
+    result = asyncio.run(aio.search_many(queries, merge=True))
+    # Assert
+    assert [paper.openalex_id for paper in result] == ["W1", "W2", "W4"]
+
+
+def test_cli_search_merges_additional_expressions(built):
+    # Arrange
+    import json
+    from click.testing import CliRunner
+    from openalex_local._cli.cli import cli
+
+    # Act
+    path = built.parent / "cli-record.json"
+    response = CliRunner().invoke(
+        cli,
+        [
+            "search",
+            "neural",
+            "--also",
+            "neural or hippocampus",
+            "--json",
+            "--record",
+            str(path),
+        ],
+    )
+    # Assert
+    assert (
+        [paper["openalex_id"] for paper in json.loads(response.output)["works"]],
+        json.loads(path.read_text())["paper_ids"],
+    ) == (["W1", "W2", "W4"], ["W1", "W2", "W4"])

@@ -13,17 +13,21 @@ Where the corpus lives is resolved by ``_core.target.resolve_target``
 (sqlite by default; postgresql needs an explicit DSN).
 """
 
+from collections.abc import Sequence
+from time import perf_counter
 from typing import List, Optional
 
 from . import fts
 from .config import Config
 from .db import close_db, get_db
 from .models import SearchResult, Work
+from .search_trace import RecordPath, record_search, search_time
 from . import titles
 
 __all__ = [
     # Core functions
     "search",
+    "search_many",
     "count",
     "find_by_title",
     "get",
@@ -55,6 +59,8 @@ def search(
     offset: int = 0,
     year_from: Optional[int] = None,
     year_to: Optional[int] = None,
+    *,
+    record_path: RecordPath | None = None,
 ) -> SearchResult:
     """
     Full-text search across works.
@@ -68,6 +74,7 @@ def search(
         offset: Skip first N results (for pagination)
         year_from: Only works published in this year or later
         year_to: Only works published in this year or earlier
+        record_path: Optional path for a new JSON record containing the query
 
     Returns:
         SearchResult with matching works
@@ -80,8 +87,71 @@ def search(
     years = {"year_from": year_from, "year_to": year_to}
     if Config.get_mode() == "http":
         client = _get_http_client()
-        return client.search(query=query, limit=limit, offset=offset, **years)
-    return fts.search(query, limit, offset, **years)
+        return client.search(
+            query=query, limit=limit, offset=offset, record_path=record_path, **years
+        )
+    searched_at = search_time() if record_path is not None else None
+    result = fts.search(query, limit, offset, **years)
+    if record_path is not None and searched_at is not None:
+        return record_search(result, record_path, searched_at)
+    return result
+
+
+def search_many(
+    queries: Sequence[str],
+    limit: int = 20,
+    offset: int = 0,
+    *,
+    year_from: int | None = None,
+    year_to: int | None = None,
+    record_path: RecordPath | None = None,
+) -> SearchResult:
+    """Search each expression and merge the returned pages by OpenAlex ID.
+
+    Limit and offset apply to each expression. Earlier expressions take
+    priority and each page keeps its ordinary search order. The returned
+    total counts the distinct works in these pages. Pass record_path to
+    write one JSON record containing the expressions and merged IDs.
+    """
+    if isinstance(queries, str) or not queries or not all(
+        isinstance(query, str) and query.strip() for query in queries
+    ):
+        raise ValueError("queries must be a nonempty sequence of search expressions")
+
+    options = {
+        "limit": limit,
+        "offset": offset,
+        "year_from": year_from,
+        "year_to": year_to,
+    }
+    searched_at = search_time() if record_path is not None else None
+    start = perf_counter()
+    if Config.get_mode() == "http":
+        client = _get_http_client()
+        pages = [client.search(query, **options) for query in dict.fromkeys(queries)]
+    else:
+        db = get_db()
+        pages = [fts.search(query, db=db, **options) for query in dict.fromkeys(queries)]
+
+    metadata = pages[0].corpus_metadata()
+    if any(page.corpus_metadata() != metadata for page in pages[1:]):
+        raise RuntimeError("The corpus changed during the search. Retry the same queries.")
+
+    by_id: dict[str, Work] = {}
+    for page in pages:
+        for work in page:
+            by_id.setdefault(work.openalex_id, work)
+    merged = SearchResult(
+        works=list(by_id.values()),
+        total=len(by_id),
+        query=" | ".join(queries),
+        elapsed_ms=(perf_counter() - start) * 1000,
+        queries=list(queries),
+        **metadata,
+    )
+    if record_path is not None and searched_at is not None:
+        return record_search(merged, record_path, searched_at)
+    return merged
 
 
 def count(

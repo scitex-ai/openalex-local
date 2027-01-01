@@ -21,6 +21,28 @@
 [![Python](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 
+## Try a small offline search
+
+```bash
+pip install openalex-local
+openalex-local fetch-sample --to gaia-sample
+openalex-local --db gaia-sample/openalex.db search 'Gaia black hole'
+```
+
+The sample is a fixed list of 10 papers on Gaia BH3 and related discoveries,
+selected on 2027-01-02 (JST). The command downloads about 0.4 MB of CC0 metadata
+from the public [OpenAlex API](https://help.openalex.org/api/authentication/).
+It needs no API key or server. Once the sample is ready, you can search all
+10 titles and abstracts offline. Each record includes its year and journal.
+
+The sample goes in its own directory. Use an empty folder with `--to` or
+omit the option for the default sample folder. Preview with `--dry-run` or
+skip confirmation with `--yes`. The API can update records on this list.
+The command reports updates and stops if a DOI is missing.
+
+In Python, use `path = openalex_local.fetch_sample("gaia-sample")`, then
+`openalex_local.configure(str(path))` to use the normal `search()` function.
+
 ## Demo
 
 <p align="center">
@@ -46,7 +68,7 @@ JCR 2024 (r = 0.96, n = 17,042 journals).
 ```
 ┌──────────────────────────┐
 │ OpenAlex public dump     │
-│ (~300 GB compressed)     │
+│ (~675 GB compressed)     │
 └──────────────┬───────────┘
                │ snapshot import
                ▼
@@ -101,8 +123,9 @@ git clone https://github.com/ywatanabe1989/openalex-local
 cd openalex-local && make install
 ```
 
-Database setup (one quarterly release: ~675 GB download, built beside
-the served corpus, then switched atomically):
+A full quarterly snapshot needs about 675 GB to download, plus space to build the indexed database.
+
+Database setup:
 ```bash
 openalex-local db download /data/openalex/snapshots/2026-10-14
 openalex-local db build    /data/openalex/snapshots/2026-10-14
@@ -141,6 +164,16 @@ work = get("10.1038/nature12373")
 # Count matches
 n = count("CRISPR")
 ```
+
+Each search result includes the snapshot version, the last synced data date,
+and the newest publication date in the corpus. Search records are saved locally
+under `$SCITEX_DIR/openalex-local/runtime/searches/` (by default under `~/.scitex`).
+`results.trace_path` points to the JSON record with the search time, query, options,
+and returned paper IDs. During a Clew session, the file is recorded as a run output.
+
+Pass several expressions to `search_many(["marine heatwaves", "ocean warming"], limit=20)`
+to search each and merge the returned pages by OpenAlex ID. The limit is per expression.
+The MCP `search` tool accepts a list in `query` and the CLI accepts repeated `--also` options.
 
 </details>
 

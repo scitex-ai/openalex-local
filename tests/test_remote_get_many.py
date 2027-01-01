@@ -116,3 +116,75 @@ def test_an_exact_title_is_found_over_http(client):
     works = client.find_by_title("place CELLS in the hippocampus")
     # Assert
     assert [work.openalex_id for work in works] == ["W4"]
+
+
+def test_search_many_merges_over_http_and_keeps_server_corpus_dates(client):
+    # Arrange
+    from openalex_local import search_many
+
+    configure_http(client.base_url)
+    # Act
+    result = search_many(["neural", "neural or hippocampus"])
+    # Assert
+    assert (
+        [paper.openalex_id for paper in result],
+        result.database_version,
+        result.last_sync_date,
+        result.newest_publication_date,
+    ) == (["W1", "W2", "W4"], "2026-10-14", "2026-10-14", "2021-01-01")
+
+
+def test_http_server_does_not_write_a_search_record(client, tmp_path):
+    # Arrange
+    from urllib.parse import urlencode
+    from urllib.request import urlopen
+
+    before = set(tmp_path.rglob("*"))
+    params = urlencode({"q": "neural", "record_path": str(tmp_path / "server.json")})
+    # Act
+    with urlopen(f"{client.base_url}/works?{params}", timeout=5) as response:
+        status = response.status
+    # Assert
+    assert (status, set(tmp_path.rglob("*"))) == (200, before)
+
+
+def test_remote_search_record_has_no_paths_or_host(client, tmp_path):
+    # Arrange
+    from datetime import datetime
+    from urllib.parse import urlsplit
+
+    hostname = urlsplit(client.base_url).hostname
+    path = tmp_path / "chosen.json"
+    before = set(tmp_path.rglob("*"))
+    # Act
+    default = client.search("neural", limit=1)
+    result = client.search("neural", limit=1, record_path=path)
+    content = path.read_text()
+    record = json.loads(content)
+    timestamp = datetime.fromisoformat(record.pop("searched_at"))
+    # Assert
+    assert (
+        default.trace_path,
+        result.trace_path,
+        "/" in content,
+        hostname in content,
+        set(tmp_path.rglob("*")) - before,
+        record,
+        timestamp.utcoffset().total_seconds(),
+        path.stat().st_mode & 0o777,
+    ) == (
+        None,
+        str(path.resolve()),
+        False,
+        False,
+        {path},
+        {
+            "database": "OpenAlex",
+            "database_version": "2026-10-14",
+            "last_sync_date": "2026-10-14",
+            "queries": ["neural"],
+            "paper_ids": ["W1"],
+        },
+        0,
+        0o600,
+    )

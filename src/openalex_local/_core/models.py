@@ -401,12 +401,28 @@ class SearchResult:
         total: Total number of matches
         query: Original search query
         elapsed_ms: Search time in milliseconds
+        database_version: Upstream snapshot release, if recorded
+        last_sync_date: Latest synced OpenAlex data date, if recorded
+        newest_publication_date: Latest recorded publication date in the entire corpus
     """
 
     works: List[Work]
     total: int
     query: str
     elapsed_ms: float
+    database_version: Optional[str] = None
+    last_sync_date: Optional[str] = None
+    newest_publication_date: Optional[str] = None
+    trace_path: Optional[str] = None
+    queries: Optional[List[str]] = None
+
+    def corpus_metadata(self) -> Dict[str, Optional[str]]:
+        """Report recorded dates. Older corpora and servers can return None."""
+        return {
+            "database_version": self.database_version,
+            "last_sync_date": self.last_sync_date,
+            "newest_publication_date": self.newest_publication_date,
+        }
 
     def __len__(self) -> int:
         return len(self.works)
