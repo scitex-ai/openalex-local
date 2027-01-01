@@ -18,6 +18,7 @@ Example:
 import asyncio
 from typing import Dict, List, Optional
 
+from ._core.api import search_many as _search_many_merged
 from ._core.db import get_db as _get_thread_db
 from ._core.fts import _count_with_db, _search_with_db
 from ._core.models import SearchResult, Work
@@ -212,16 +213,19 @@ async def info() -> dict:
 async def search_many(
     queries: list[str],
     limit: int = 10,
-) -> list[SearchResult]:
+    *,
+    merge: bool = False,
+) -> list[SearchResult] | SearchResult:
     """
-    Execute multiple searches concurrently.
+    Execute multiple searches, optionally merging the pages by OpenAlex ID.
 
     Args:
         queries: List of search queries
         limit: Maximum results per query
+        merge: Return one page of distinct works in query order
 
     Returns:
-        List of SearchResult objects
+        A list of per-query results, or one SearchResult with merge=True
 
     Example:
         >>> queries = ["machine learning", "neural networks", "deep learning"]
@@ -229,6 +233,8 @@ async def search_many(
         >>> for r in results:
         ...     print(f"{r.query}: {r.total} matches")
     """
+    if merge:
+        return await asyncio.to_thread(_search_many_merged, queries, limit)
     tasks = [search(q, limit=limit) for q in queries]
     return await asyncio.gather(*tasks)
 

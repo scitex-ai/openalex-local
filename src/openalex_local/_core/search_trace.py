@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any
+from urllib.parse import urlsplit
 
 from .models import SearchResult
 from .paths import get_runtime_dir
@@ -36,12 +37,19 @@ def local_corpus_location(db) -> dict[str, str]:
     }
 
 
+def http_corpus_location(url: str) -> dict[str, str]:
+    """Name the HTTP server without URL credentials, parameters or tokens."""
+    address = urlsplit(url)
+    return {"backend": "http", "server": address.netloc.rsplit("@", 1)[-1]}
+
+
 def record_search(
     result: SearchResult,
     *,
     corpus: dict[str, str],
     searched_at: str,
     options: dict[str, Any],
+    source_paths: list[str] | None = None,
 ) -> SearchResult:
     """Write a private, immutable file for the exact page the caller received."""
     directory = get_runtime_dir() / "searches"
@@ -51,11 +59,14 @@ def record_search(
         "corpus": corpus,
         **result.corpus_metadata(),
         "query": result.query,
+        "queries": result.queries or [result.query],
         "searched_at": searched_at,
         "options": options,
         "total": result.total,
         "paper_ids": [work.openalex_id for work in result],
     }
+    if source_paths:
+        record["source_traces"] = source_paths
     with NamedTemporaryFile(
         dir=directory, mode="w", encoding="utf-8", prefix=".search-", delete=False
     ) as handle:
@@ -74,5 +85,5 @@ def record_search(
     if clew is not None:
         tracker = clew.get_tracker()
         if tracker is not None:
-            tracker.record_output(result.trace_path)
+            tracker.record_output(result.trace_path, derived_from=source_paths)
     return result

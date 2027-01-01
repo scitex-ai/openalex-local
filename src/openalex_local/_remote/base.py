@@ -11,7 +11,7 @@ import urllib.error
 from typing import List, Optional, Dict, Any
 
 from .._core.models import Work, SearchResult
-from .._core.search_trace import record_search, search_time
+from .._core.search_trace import http_corpus_location, record_search, search_time
 from .._core.config import DEFAULT_PORT
 
 # Default URL uses SCITEX port convention
@@ -176,10 +176,9 @@ class RemoteClient:
             last_sync_date=data.get("last_sync_date"),
             newest_publication_date=data.get("newest_publication_date"),
         )
-        address = urllib.parse.urlsplit(self.base_url)
         return record_search(
             result,
-            corpus={"backend": "http", "server": address.netloc.rsplit("@", 1)[-1]},
+            corpus=http_corpus_location(self.base_url),
             searched_at=searched_at,
             options={key: value for key, value in params.items() if key != "q"},
         )

@@ -24,6 +24,7 @@ from .. import (
     get_many as _get_many,
     info as _info,
     search as _search,
+    search_many as _search_many,
 )
 
 # Initialize MCP server (None without fastmcp; tools register as plain
@@ -41,7 +42,7 @@ mcp = (
 
 
 def search(
-    query: str,
+    query: str | list[str],
     limit: int = 10,
     offset: int = 0,
     with_abstracts: bool = False,
@@ -56,7 +57,7 @@ def search(
     Web-search syntax: bare words, "exact phrases", `or`, leading `-`.
 
     Args:
-        query: Search query (e.g., "machine learning", "CRISPR", "neural network AND hippocampus")
+        query: One search expression or a list. A list merges results by OpenAlex ID.
         limit: Maximum number of results to return (default: 10)
         offset: Skip first N results for pagination (default: 0)
         with_abstracts: Include abstracts in results (default: False)
@@ -74,7 +75,8 @@ def search(
         search("neural network AND memory", with_abstracts=True)
         search("epilepsy", save_path="epilepsy.bib", save_format="bibtex")
     """
-    results = _search(
+    run_search = _search if isinstance(query, str) else _search_many
+    results = run_search(
         query, limit=limit, offset=offset, year_from=year_from, year_to=year_to
     )
 
@@ -113,6 +115,9 @@ def search(
         "works": works_data,
         **results.corpus_metadata(),
     }
+
+    if results.queries is not None:
+        result["queries"] = results.queries
 
     if saved_path:
         result["saved_to"] = saved_path

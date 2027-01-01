@@ -148,6 +148,10 @@ under `$SCITEX_DIR/openalex-local/runtime/searches/` (by default under `~/.scite
 `results.trace_path` points to the JSON record with the search time, query, options,
 and returned paper IDs. During a Clew session, the file is recorded as a run output.
 
+Pass several expressions to `search_many(["marine heatwaves", "ocean warming"], limit=20)`
+to search each and merge the returned pages by OpenAlex ID. The limit is per expression.
+The MCP `search` tool accepts a list in `query` and the CLI accepts repeated `--also` options.
+
 </details>
 
 <details>

@@ -110,6 +110,7 @@ def cli(ctx, http, api_url, as_json):
 
 @cli.command("search")
 @click.argument("query")
+@click.option("--also", multiple=True, help="Merge another search expression by OpenAlex ID")
 @click.option("-n", "--number", default=10, help="Number of results")
 @click.option("-o", "--offset", default=0, help="Skip first N results")
 @click.option("--year-from", type=int, help="Only works from this year or later")
@@ -131,6 +132,7 @@ def cli(ctx, http, api_url, as_json):
 )
 def search_cmd(
     query,
+    also,
     number,
     offset,
     year_from,
@@ -152,12 +154,14 @@ def search_cmd(
       $ openalex-local search "CRISPR" --year-from 2020 --year-to 2024
       $ openalex-local search "deep learning" --abstracts --authors
     """
-    from .. import search
+    from .. import search, search_many
     from .._core.db import get_db
 
     try:
-        results = search(
-            query, limit=number, offset=offset, year_from=year_from, year_to=year_to
+        run_search = search_many if also else search
+        expressions = [query, *also] if also else query
+        results = run_search(
+            expressions, limit=number, offset=offset, year_from=year_from, year_to=year_to
         )
     except FileNotFoundError as e:
         click.secho(f"Error: {e}", fg="red", err=True)
@@ -229,6 +233,8 @@ def search_cmd(
             "works": [w.to_dict() for w in results.works],
             **results.corpus_metadata(),
         }
+        if results.queries is not None:
+            output["queries"] = results.queries
         click.echo(json.dumps(output, indent=2))
         return
 

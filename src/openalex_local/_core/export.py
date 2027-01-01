@@ -132,6 +132,7 @@ def export_json(
     indent: int = 2,
     *,
     corpus: Optional[Dict[str, Optional[str]]] = None,
+    queries: Optional[List[str]] = None,
 ) -> str:
     """Export works to JSON format.
 
@@ -156,6 +157,8 @@ def export_json(
     if elapsed_ms is not None:
         data["elapsed_ms"] = elapsed_ms
 
+    if queries is not None:
+        data["queries"] = queries
     if corpus is not None:
         data.update(corpus)
     return _json.dumps(data, indent=indent, ensure_ascii=False)
@@ -246,6 +249,7 @@ def save(
             total=total,
             elapsed_ms=elapsed_ms,
             corpus=data.corpus_metadata() if isinstance(data, SearchResult) else None,
+            queries=data.queries if isinstance(data, SearchResult) else None,
         )
     elif format == "bibtex":
         content = export_bibtex(works)

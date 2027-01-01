@@ -414,6 +414,7 @@ class SearchResult:
     last_sync_date: Optional[str] = None
     newest_publication_date: Optional[str] = None
     trace_path: Optional[str] = None
+    queries: Optional[List[str]] = None
 
     def corpus_metadata(self) -> Dict[str, Optional[str]]:
         """Report recorded dates. Older corpora and servers can return None."""

@@ -116,3 +116,19 @@ def test_an_exact_title_is_found_over_http(client):
     works = client.find_by_title("place CELLS in the hippocampus")
     # Assert
     assert [work.openalex_id for work in works] == ["W4"]
+
+
+def test_search_many_merges_over_http_and_keeps_server_corpus_dates(client):
+    # Arrange
+    from openalex_local import search_many
+
+    configure_http(client.base_url)
+    # Act
+    result = search_many(["neural", "neural or hippocampus"])
+    # Assert
+    assert (
+        [paper.openalex_id for paper in result],
+        result.database_version,
+        result.last_sync_date,
+        result.newest_publication_date,
+    ) == (["W1", "W2", "W4"], "2026-10-14", "2026-10-14", "2021-01-01")
