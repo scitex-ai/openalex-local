@@ -59,6 +59,7 @@ def _print_recursive_help(ctx, param, value):
 @click.group(cls=AliasedGroup, context_settings={"help_option_names": ["-h", "--help"]})
 @click.help_option("-h", "--help")
 @click.version_option(__version__, "-V", "--version")
+@click.option("--db", type=click.Path(dir_okay=False, exists=True), help="Search a local SQLite file.")
 @click.option("--http", is_flag=True, help="Use HTTP API instead of direct database")
 @click.option("--api-url", help="API URL for http mode (default: auto-detect)")
 @click.option(
@@ -76,7 +77,7 @@ def _print_recursive_help(ctx, param, value):
     help="Show help for all commands recursively.",
 )
 @click.pass_context
-def cli(ctx, http, api_url, as_json):
+def cli(ctx, db, http, api_url, as_json):
     """
     Local OpenAlex database with 284M+ works and full-text search.
 
@@ -102,7 +103,13 @@ def cli(ctx, http, api_url, as_json):
     ctx.ensure_object(dict)
     ctx.obj["as_json"] = as_json
 
-    if http or api_url:
+    if db and (http or api_url):
+        raise click.UsageError("--db cannot be combined with --http or --api-url.")
+    if db:
+        from .. import configure
+
+        configure(db)
+    elif http or api_url:
         from .._core.api import configure_http
 
         configure_http(api_url or "http://localhost:31292")
@@ -399,6 +406,12 @@ def relay(host: str, port: int, force: bool):
     click.echo(f"Search endpoint: http://{host}:{port}/works?q=<query>")
     click.echo(f"Docs: http://{host}:{port}/docs")
     run_server(host=host, port=port)
+
+
+# fetch-sample command
+from .fetch_sample import fetch_sample_cmd
+
+cli.add_command(fetch_sample_cmd)
 
 
 # export-if command (extracted to separate module for line limit)

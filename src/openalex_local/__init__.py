@@ -14,6 +14,7 @@ import importlib.metadata
 
 __version__ = importlib.metadata.version("openalex-local")
 
+from ._build.sample import fetch_sample
 from ._core import (
     SUPPORTED_FORMATS,
     SearchResult,
@@ -48,6 +49,7 @@ __all__ = [
     # Core functions
     "search",
     "search_many",
+    "fetch_sample",
     "count",
     "find_by_title",
     "get",
