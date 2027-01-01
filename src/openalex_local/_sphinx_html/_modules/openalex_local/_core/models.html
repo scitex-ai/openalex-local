@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>openalex_local._core.models &mdash; OpenAlex Local v0.9.0</title>
+  <title>openalex_local._core.models &mdash; OpenAlex Local v0.10.0</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
@@ -14,7 +14,7 @@
 
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=39bb1c6d"></script>
+      <script src="../../../_static/documentation_options.js?v=66f6ad91"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,6 +58,9 @@
 <li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Quickstart</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="../../../quickstart.html#python-api">Python API</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../../quickstart.html#basic-search">Basic Search</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../quickstart.html#corpus-dates">Corpus dates</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../quickstart.html#search-several-expressions">Search several expressions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../quickstart.html#trace-a-search">Trace a search</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../quickstart.html#get-by-id-or-doi">Get by ID or DOI</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../quickstart.html#work-attributes">Work Attributes</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../quickstart.html#configuration">Configuration</a></li>
@@ -108,6 +111,8 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../api/openalex_local.html">openalex_local API</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.search"><code class="docutils literal notranslate"><span class="pre">search()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.search_many"><code class="docutils literal notranslate"><span class="pre">search_many()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.fetch_sample"><code class="docutils literal notranslate"><span class="pre">fetch_sample()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.count"><code class="docutils literal notranslate"><span class="pre">count()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.find_by_title"><code class="docutils literal notranslate"><span class="pre">find_by_title()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.get"><code class="docutils literal notranslate"><span class="pre">get()</span></code></a></li>
@@ -159,6 +164,12 @@
 <li class="toctree-l3"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.SearchResult.total"><code class="docutils literal notranslate"><span class="pre">SearchResult.total</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.SearchResult.query"><code class="docutils literal notranslate"><span class="pre">SearchResult.query</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.SearchResult.elapsed_ms"><code class="docutils literal notranslate"><span class="pre">SearchResult.elapsed_ms</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.SearchResult.database_version"><code class="docutils literal notranslate"><span class="pre">SearchResult.database_version</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.SearchResult.last_sync_date"><code class="docutils literal notranslate"><span class="pre">SearchResult.last_sync_date</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.SearchResult.newest_publication_date"><code class="docutils literal notranslate"><span class="pre">SearchResult.newest_publication_date</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.SearchResult.trace_path"><code class="docutils literal notranslate"><span class="pre">SearchResult.trace_path</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.SearchResult.queries"><code class="docutils literal notranslate"><span class="pre">SearchResult.queries</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.SearchResult.corpus_metadata"><code class="docutils literal notranslate"><span class="pre">SearchResult.corpus_metadata()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.SearchResult.save"><code class="docutils literal notranslate"><span class="pre">SearchResult.save()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.SearchResult.__init__"><code class="docutils literal notranslate"><span class="pre">SearchResult.__init__()</span></code></a></li>
 </ul>
@@ -628,12 +639,31 @@
 <span class="sd">        total: Total number of matches</span>
 <span class="sd">        query: Original search query</span>
 <span class="sd">        elapsed_ms: Search time in milliseconds</span>
+<span class="sd">        database_version: Upstream snapshot release, if recorded</span>
+<span class="sd">        last_sync_date: Latest synced OpenAlex data date, if recorded</span>
+<span class="sd">        newest_publication_date: Latest recorded publication date in the entire corpus</span>
 <span class="sd">    """</span>
 
     <span class="n">works</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Work</span><span class="p">]</span>
     <span class="n">total</span><span class="p">:</span> <span class="nb">int</span>
     <span class="n">query</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">elapsed_ms</span><span class="p">:</span> <span class="nb">float</span>
+    <span class="n">database_version</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">last_sync_date</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">newest_publication_date</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">trace_path</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">queries</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span>
+
+<div class="viewcode-block" id="SearchResult.corpus_metadata">
+<a class="viewcode-back" href="../../../api/openalex_local.html#openalex_local.SearchResult.corpus_metadata">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">corpus_metadata</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">"""Report recorded dates. Older corpora and servers can return None."""</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="s2">"database_version"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">database_version</span><span class="p">,</span>
+            <span class="s2">"last_sync_date"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">last_sync_date</span><span class="p">,</span>
+            <span class="s2">"newest_publication_date"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">newest_publication_date</span><span class="p">,</span>
+        <span class="p">}</span></div>
+
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__len__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
         <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">works</span><span class="p">)</span>

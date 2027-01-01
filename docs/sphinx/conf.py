@@ -93,6 +93,8 @@ source_suffix = {
 # -- Options for HTML output -------------------------------------------------
 
 html_theme = "sphinx_rtd_theme"
+html_copy_source = False
+html_show_sourcelink = False
 
 html_theme_options = {
     "navigation_depth": 4,

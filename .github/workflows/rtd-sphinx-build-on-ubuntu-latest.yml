@@ -82,6 +82,9 @@ jobs:
           # never served, drags pickles into the wheel. Drop it.
           rm -rf "${vendored}"/.doctrees
           rm -f "${vendored}"/.buildinfo
+          find "${vendored}" -type f \( -name '*.woff*' -o -name '*.ttf' \
+            -o -name '*.eot' -o -name '*.otf' -o -name '*-webfont.svg' \) -delete
+          find "${vendored}" -type f -name '*.html' -exec sed -i 's/[[:blank:]]\+$//' {} +
           touch "${vendored}"/.nojekyll
 
           after=$(find "${vendored}" -type f | wc -l)

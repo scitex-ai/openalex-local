@@ -5,11 +5,10 @@ All notable changes to `openalex-local` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.10.0] - 2027-01-02
 
 - Fetch a small Gaia BH3 corpus from OpenAlex with `fetch-sample` and search
   it offline with `--db`. Python callers can use `fetch_sample()`.
-
 - Full-text search results report the OpenAlex snapshot version, the last
   synced data date, and the newest publication date in the corpus.
 - Opt in to a local JSON search record with Python's `record_path`
