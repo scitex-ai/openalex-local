@@ -37,6 +37,7 @@ search
    Search for works by title, abstract, or authors.
 
    Options:
+     --also TEXT           Merge another search expression by OpenAlex ID
      -n, --number INTEGER  Number of results  [default: 10]
      -o, --offset INTEGER  Skip first N results  [default: 0]
      -a, --abstracts       Show abstracts
@@ -57,6 +58,12 @@ Examples:
 
    # JSON output for scripting
    openalex-local search "neural networks" --json
+
+   # Return up to 10 results per expression, merged by paper ID
+   openalex-local search "marine heatwaves" --also "ocean warming" -n 10
+
+Repeat ``--also`` to add more expressions. Search output includes the
+snapshot version, last synced data date, and newest publication date.
 
 search-by-doi
 ^^^^^^^^^^^^^

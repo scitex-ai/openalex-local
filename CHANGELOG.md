@@ -5,6 +5,17 @@ All notable changes to `openalex-local` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+- Full-text search results report the OpenAlex snapshot version, the last
+  synced data date, and the newest publication date in the corpus.
+- Each search writes a local JSON record with the corpus, search time,
+  query, options, and returned OpenAlex IDs. An active Clew session
+  registers the record as a run output.
+- Search several expressions at once and merge the returned pages by
+  OpenAlex ID. Use Python's `search_many()`, repeat `--also` at the CLI,
+  or supply a list to the MCP `search` tool.
+
 ## [0.9.0] - 2026-12-31
 
 - SQLite is the default. To use an existing file, set `OPENALEX_LOCAL_SQLITE_PATH`.

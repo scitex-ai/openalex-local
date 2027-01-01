@@ -67,19 +67,20 @@ Search Works
 
    GET /works?q=<query>&limit=<n>&offset=<n>
 
-Full-text search across titles, abstracts, and authors.
+Full-text search across titles and abstracts.
 
 **Parameters:**
 
 - ``q`` (required): Search query (web-search syntax)
-- ``limit`` (optional): Maximum results (default: 10)
+- ``limit`` (optional): Maximum results (default: 20)
 - ``offset`` (optional): Skip first N results (default: 0)
+- ``year_from``, ``year_to`` (optional): Inclusive publication-year bounds
 
 **Example:**
 
 .. code-block:: bash
 
-   curl "http://localhost:31292/works?q=machine%20learning&limit=5"
+   curl "http://localhost:31292/works?q=machine%20learning&limit=1"
 
 **Response:**
 
@@ -88,9 +89,14 @@ Full-text search across titles, abstracts, and authors.
    {
      "query": "machine learning",
      "total": 1523847,
-     "returned": 5,
+     "returned": 1,
      "elapsed_ms": 12.3,
-     "works": [
+     "database_version": "2026-10-14",
+     "last_sync_date": "2026-10-14",
+     "newest_publication_date": "2026-10-10",
+     "year_from": null,
+     "year_to": null,
+     "results": [
        {
          "openalex_id": "W2741809807",
          "doi": "10.1038/nature12373",
@@ -102,6 +108,10 @@ Full-text search across titles, abstracts, and authors.
        }
      ]
    }
+
+The three corpus dates describe the entire corpus and are included when a
+search returns an empty list. Unknown dates appear as ``null``. The Python
+client also accepts responses from older relays that omit these fields.
 
 Get Work by ID
 ^^^^^^^^^^^^^^
@@ -182,14 +192,15 @@ Python Client
 
 .. code-block:: python
 
-   from openalex_local import configure_http, search, get
+   from openalex_local.remote import RemoteClient
 
-   # Connect to remote server
-   configure_http("http://localhost:31292")
+   client = RemoteClient("http://localhost:31292")
+   results = client.search("neural networks", limit=10)
+   work = client.get("10.1038/nature12373")
 
-   # Use the same API as local mode
-   results = search("neural networks", limit=10)
-   work = get("10.1038/nature12373")
+To merge queries over HTTP, set ``OPENALEX_LOCAL_MODE=http`` and
+``OPENALEX_LOCAL_API_URL``, then call the package's ``search_many()``.
+The client requests each expression and merges the returned results.
 
 Environment Variables
 ---------------------
