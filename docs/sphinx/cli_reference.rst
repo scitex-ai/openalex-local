@@ -38,6 +38,7 @@ search
 
    Options:
      --also TEXT           Merge another search expression by OpenAlex ID
+     --record FILE         Write a new JSON record with the queries and returned IDs
      -n, --number INTEGER  Number of results  [default: 10]
      -o, --offset INTEGER  Skip first N results  [default: 0]
      -a, --abstracts       Show abstracts
@@ -61,6 +62,10 @@ Examples:
 
    # Return up to 10 results per expression, merged by paper ID
    openalex-local search "marine heatwaves" --also "ocean warming" -n 10
+
+Use ``--record FILE`` to write one JSON search record on the machine running
+the command. It includes the expressions you entered. Recording is off
+by default.
 
 Repeat ``--also`` to add more expressions. Search output includes the
 snapshot version, last synced data date, and newest publication date.

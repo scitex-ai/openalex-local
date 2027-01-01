@@ -110,7 +110,9 @@ def cli(ctx, http, api_url, as_json):
 
 @cli.command("search")
 @click.argument("query")
-@click.option("--also", multiple=True, help="Merge another search expression by OpenAlex ID")
+@click.option(
+    "--also", multiple=True, help="Merge another search expression by OpenAlex ID"
+)
 @click.option("-n", "--number", default=10, help="Number of results")
 @click.option("-o", "--offset", default=0, help="Skip first N results")
 @click.option("--year-from", type=int, help="Only works from this year or later")
@@ -122,6 +124,12 @@ def cli(ctx, http, api_url, as_json):
     "-if", "--impact-factor", "with_if", is_flag=True, help="Show journal impact factor"
 )
 @click.option("--json", "as_json", is_flag=True, help="Output as JSON")
+@click.option(
+    "--record",
+    "record_path",
+    type=click.Path(dir_okay=False),
+    help="Write a new search record with the queries and returned IDs",
+)
 @click.option("--save", "save_path", type=click.Path(), help="Save results to file")
 @click.option(
     "--format",
@@ -142,6 +150,7 @@ def search_cmd(
     concepts,
     with_if,
     as_json,
+    record_path,
     save_path,
     save_format,
 ):
@@ -161,7 +170,12 @@ def search_cmd(
         run_search = search_many if also else search
         expressions = [query, *also] if also else query
         results = run_search(
-            expressions, limit=number, offset=offset, year_from=year_from, year_to=year_to
+            expressions,
+            limit=number,
+            offset=offset,
+            year_from=year_from,
+            year_to=year_to,
+            record_path=record_path,
         )
     except FileNotFoundError as e:
         click.secho(f"Error: {e}", fg="red", err=True)

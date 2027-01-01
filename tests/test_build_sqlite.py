@@ -370,64 +370,56 @@ def test_search_reads_publication_date_from_an_older_corpus(built):
     assert result.newest_publication_date == "2021-01-01"
 
 
-def test_search_writes_trace_with_database_query_and_ids(built):
+def test_search_without_record_path_creates_no_file(built, tmp_path):
     # Arrange
-    import json
-    from datetime import datetime
-    expected_corpus = {"backend": "sqlite", "path": str(built.resolve())}
+    from click.testing import CliRunner
 
+    from openalex_local import search, search_many
+    from openalex_local._cli.cli import cli
+
+    before = set(tmp_path.rglob("*"))
     # Act
-    page = fts.search("neural", limit=1)
-    trace = Path(page.trace_path)
-    record = json.loads(trace.read_text())
+    search("neural")
+    search_many(["neural", "hippocampus"])
+    asyncio.run(aio.search("neural"))
+    response = CliRunner().invoke(cli, ["search", "neural"])
     # Assert
-    assert (
-        record["database"],
-        record["database_version"],
-        record["corpus"],
-        record["query"],
-        record["options"]["limit"],
-        record["paper_ids"],
-        datetime.fromisoformat(record["searched_at"]).utcoffset().total_seconds(),
-        trace.stat().st_mode & 0o777,
-    ) == (
-        "OpenAlex",
-        "2026-10-14",
-        expected_corpus,
-        "neural",
-        1,
-        ["W1"],
-        0,
-        0o600,
-    )
+    assert (response.exit_code, set(tmp_path.rglob("*"))) == (0, before)
 
 
 def test_search_trace_is_a_clew_run_output(built, pg_dsn):
     # Arrange
+    from openalex_local import search
+
     clew = pytest.importorskip("scitex_clew")
     # Act
     with clew.project_store(pg_dsn, project_scope=str(built.parent)):
         with clew.session() as run:
-            result = fts.search("neural")
+            result = search("neural", record_path=built.parent / "clew.json")
         chain = clew.chain(result.trace_path)
     # Assert
     assert [entry.session_id for entry in chain.runs] == [run.session_id]
 
 
-def test_search_many_merges_by_openalex_id_in_query_order(built):
+def test_search_many_merges_by_openalex_id_in_query_order(built, tmp_path):
     # Arrange
     import json
     from openalex_local import search_many
 
     queries = ["hippocampus", "neural or hippocampus", "hippocampus"]
+    path = tmp_path / "batch.json"
+    before = set(tmp_path.rglob("*"))
     # Act
-    results = search_many(queries)
-    trace = json.loads(Path(results.trace_path).read_text())
+    results = search_many(queries, record_path=path)
+    trace = json.loads(path.read_text())
     # Assert
     assert (
-        [paper.openalex_id for paper in results], results.total, trace["queries"],
-        trace["paper_ids"], len(trace["source_traces"]),
-    ) == (["W2", "W4", "W1"], 3, queries, ["W2", "W4", "W1"], 2)
+        [paper.openalex_id for paper in results],
+        results.total,
+        trace["queries"],
+        trace["paper_ids"],
+        set(tmp_path.rglob("*")) - before,
+    ) == (["W2", "W4", "W1"], 3, queries, ["W2", "W4", "W1"], {path})
 
 
 def test_search_many_limits_each_query_and_filters_by_year(built):
@@ -467,12 +459,21 @@ def test_cli_search_merges_additional_expressions(built):
     from openalex_local._cli.cli import cli
 
     # Act
+    path = built.parent / "cli-record.json"
     response = CliRunner().invoke(
-        cli, ["search", "neural", "--also", "neural or hippocampus", "--json"]
+        cli,
+        [
+            "search",
+            "neural",
+            "--also",
+            "neural or hippocampus",
+            "--json",
+            "--record",
+            str(path),
+        ],
     )
     # Assert
-    assert [paper["openalex_id"] for paper in json.loads(response.output)["works"]] == [
-        "W1",
-        "W2",
-        "W4",
-    ]
+    assert (
+        [paper["openalex_id"] for paper in json.loads(response.output)["works"]],
+        json.loads(path.read_text())["paper_ids"],
+    ) == (["W1", "W2", "W4"], ["W1", "W2", "W4"])

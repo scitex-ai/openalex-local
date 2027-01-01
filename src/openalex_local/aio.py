@@ -22,6 +22,7 @@ from ._core.api import search_many as _search_many_merged
 from ._core.db import get_db as _get_thread_db
 from ._core.fts import _count_with_db, _search_with_db
 from ._core.models import SearchResult, Work
+from ._core.search_trace import RecordPath, record_search, search_time
 
 __all__ = [
     "count",
@@ -113,6 +114,8 @@ async def search(
     offset: int = 0,
     year_from: int | None = None,
     year_to: int | None = None,
+    *,
+    record_path: RecordPath | None = None,
 ) -> SearchResult:
     """
     Async full-text search across works.
@@ -123,6 +126,7 @@ async def search(
         offset: Skip first N results (for pagination)
         year_from: Only works published in this year or later
         year_to: Only works published in this year or earlier
+        record_path: Optional path for a new JSON record containing the query
 
     Returns:
         SearchResult with matching works
@@ -131,9 +135,13 @@ async def search(
         >>> results = await aio.search("machine learning", limit=10)
         >>> print(f"Found {results.total} matches")
     """
-    return await asyncio.to_thread(
+    searched_at = search_time() if record_path is not None else None
+    result = await asyncio.to_thread(
         _search_sync, query, limit, offset, year_from=year_from, year_to=year_to
     )
+    if record_path is not None and searched_at is not None:
+        return await asyncio.to_thread(record_search, result, record_path, searched_at)
+    return result
 
 
 async def count(
@@ -215,6 +223,7 @@ async def search_many(
     limit: int = 10,
     *,
     merge: bool = False,
+    record_path: RecordPath | None = None,
 ) -> list[SearchResult] | SearchResult:
     """
     Execute multiple searches, optionally merging the pages by OpenAlex ID.
@@ -223,6 +232,7 @@ async def search_many(
         queries: List of search queries
         limit: Maximum results per query
         merge: Return one page of distinct works in query order
+        record_path: Optional path for a new JSON record, requires merge=True
 
     Returns:
         A list of per-query results, or one SearchResult with merge=True
@@ -234,7 +244,11 @@ async def search_many(
         ...     print(f"{r.query}: {r.total} matches")
     """
     if merge:
-        return await asyncio.to_thread(_search_many_merged, queries, limit)
+        return await asyncio.to_thread(
+            _search_many_merged, queries, limit, record_path=record_path
+        )
+    if record_path is not None:
+        raise ValueError("record_path requires merge=True")
     tasks = [search(q, limit=limit) for q in queries]
     return await asyncio.gather(*tasks)
 

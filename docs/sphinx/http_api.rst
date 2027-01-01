@@ -3,6 +3,10 @@ HTTP API Reference
 
 The HTTP relay server provides RESTful access to the OpenAlex database for remote clients.
 
+Search recording takes place only on the client, when requested. Pass
+``record_path`` to the Python client to save a record locally. The record
+includes the search expressions the caller requested to save.
+
 Starting the Server
 -------------------
 

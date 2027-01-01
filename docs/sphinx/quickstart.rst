@@ -60,13 +60,14 @@ async call, use ``await aio.search_many(queries, merge=True)``.
 Trace a search
 ^^^^^^^^^^^^^^
 
-Python's ``results.trace_path`` points to a JSON file for that search.
-Records are stored under ``$SCITEX_DIR/openalex-local/runtime/searches/``,
-with ``~/.scitex`` as the default base. Each file contains the selected
-corpus, its dates, the search time in UTC, the expressions, the search
-options, and the OpenAlex IDs in the returned results. A merged record
-also points to each individual search record. A relay records searches
-on its host. The Python HTTP client also keeps a record on the client.
+Search recording is off by default. Pass ``record_path`` to ``search()``
+or ``search_many()``, or use ``openalex-local search QUERY --record FILE``.
+Choose a new file in an existing directory. Python returns the path in
+``results.trace_path``. The file contains the OpenAlex snapshot version,
+sync date, UTC search time, and returned paper IDs. It includes the
+search expressions exactly as entered because you requested a record.
+The package adds no machine names or filesystem paths to the JSON.
+With an HTTP relay, only the calling machine can write the record.
 
 With Clew installed and its store configured, run the search in a Clew
 session to trace the record back to that session.
@@ -77,7 +78,7 @@ session to trace the record back to that session.
    from openalex_local import search
 
    with clew.session():
-       results = search("marine heatwaves", limit=10)
+       results = search("marine heatwaves", limit=10, record_path="heatwaves.json")
 
    print(clew.chain(results.trace_path))
 

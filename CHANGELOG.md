@@ -9,9 +9,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 - Full-text search results report the OpenAlex snapshot version, the last
   synced data date, and the newest publication date in the corpus.
-- Each search writes a local JSON record with the corpus, search time,
-  query, options, and returned OpenAlex IDs. An active Clew session
-  registers the record as a run output.
+- Opt in to a local JSON search record with Python's `record_path`
+  or the CLI's `--record FILE`. It includes the database version, sync
+  date, search time, entered expressions, and returned OpenAlex IDs.
+  An active Clew session registers it as a run output. The HTTP server
+  never writes search records.
 - Search several expressions at once and merge the returned pages by
   OpenAlex ID. Use Python's `search_many()`, repeat `--also` at the CLI,
   or supply a list to the MCP `search` tool.

@@ -11,7 +11,7 @@ import urllib.error
 from typing import List, Optional, Dict, Any
 
 from .._core.models import Work, SearchResult
-from .._core.search_trace import http_corpus_location, record_search, search_time
+from .._core.search_trace import RecordPath, record_search, search_time
 from .._core.config import DEFAULT_PORT
 
 # Default URL uses SCITEX port convention
@@ -128,6 +128,8 @@ class RemoteClient:
         offset: int = 0,
         year_from: Optional[int] = None,
         year_to: Optional[int] = None,
+        *,
+        record_path: RecordPath | None = None,
     ) -> SearchResult:
         """
         Search for works.
@@ -138,6 +140,7 @@ class RemoteClient:
             offset: Skip first N results for pagination
             year_from: Only works published in this year or later
             year_to: Only works published in this year or earlier
+            record_path: Optional path for a new JSON record on the client
 
         Returns:
             SearchResult with matching works
@@ -153,7 +156,7 @@ class RemoteClient:
             "year_to": year_to,
         }
 
-        searched_at = search_time()
+        searched_at = search_time() if record_path is not None else None
         data = self._request("/works", params) or {}
 
         # An old server ignores the bounds and answers with works of all years.
@@ -176,12 +179,9 @@ class RemoteClient:
             last_sync_date=data.get("last_sync_date"),
             newest_publication_date=data.get("newest_publication_date"),
         )
-        return record_search(
-            result,
-            corpus=http_corpus_location(self.base_url),
-            searched_at=searched_at,
-            options={key: value for key, value in params.items() if key != "q"},
-        )
+        if record_path is not None and searched_at is not None:
+            return record_search(result, record_path, searched_at)
+        return result
 
     def find_by_title(self, title: str, limit: int = 10) -> List[Work]:
         """

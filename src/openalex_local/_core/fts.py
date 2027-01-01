@@ -25,7 +25,6 @@ from typing import List, Optional
 
 from .db import Database, get_db
 from .models import SearchResult, Work
-from .search_trace import local_corpus_location, record_search, search_time
 from .status_report import search_corpus_metadata
 from .title_key import title_hash, title_key
 from .titles import has_title_hashes
@@ -98,7 +97,6 @@ def search(
     if db is None:
         db = get_db()
 
-    searched_at = search_time()
     start = _time.perf_counter()
 
     source, where, params = _match(db, query, year_from, year_to)
@@ -130,23 +128,12 @@ def search(
     if "newest_publication_date" not in metadata:
         metadata["newest_publication_date"] = db.legacy_newest_publication_date or ""
 
-    result = SearchResult(
+    return SearchResult(
         works=works,
         total=total,
         query=query,
         elapsed_ms=elapsed_ms,
         **search_corpus_metadata(metadata),
-    )
-    return record_search(
-        result,
-        corpus=local_corpus_location(db),
-        searched_at=searched_at,
-        options={
-            "limit": limit,
-            "offset": offset,
-            "year_from": year_from,
-            "year_to": year_to,
-        },
     )
 
 
