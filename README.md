@@ -142,6 +142,12 @@ work = get("10.1038/nature12373")
 n = count("CRISPR")
 ```
 
+Each search result includes the snapshot version, the last synced data date,
+and the newest publication date in the corpus. Search records are saved locally
+under `$SCITEX_DIR/openalex-local/runtime/searches/` (by default under `~/.scitex`).
+`results.trace_path` points to the JSON record with the search time, query, options,
+and returned paper IDs. During a Clew session, the file is recorded as a run output.
+
 </details>
 
 <details>

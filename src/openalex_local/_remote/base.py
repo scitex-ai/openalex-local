@@ -11,6 +11,7 @@ import urllib.error
 from typing import List, Optional, Dict, Any
 
 from .._core.models import Work, SearchResult
+from .._core.search_trace import record_search, search_time
 from .._core.config import DEFAULT_PORT
 
 # Default URL uses SCITEX port convention
@@ -152,13 +153,11 @@ class RemoteClient:
             "year_to": year_to,
         }
 
-        data = self._request("/works", params)
-
-        if not data:
-            return SearchResult(works=[], total=0, query=query, elapsed_ms=0.0)
+        searched_at = search_time()
+        data = self._request("/works", params) or {}
 
         # An old server ignores the bounds and answers with works of all years.
-        if (data.get("year_from"), data.get("year_to")) != (year_from, year_to):
+        if data and (data.get("year_from"), data.get("year_to")) != (year_from, year_to):
             raise ConnectionError(
                 f"The server at {self.base_url} cannot filter by year. "
                 "Update openalex-local there."
@@ -168,7 +167,7 @@ class RemoteClient:
         for item in data.get("results", []):
             works.append(_work_from_item(item))
 
-        return SearchResult(
+        result = SearchResult(
             works=works,
             total=data.get("total", len(works)),
             query=query,
@@ -176,6 +175,13 @@ class RemoteClient:
             database_version=data.get("database_version"),
             last_sync_date=data.get("last_sync_date"),
             newest_publication_date=data.get("newest_publication_date"),
+        )
+        address = urllib.parse.urlsplit(self.base_url)
+        return record_search(
+            result,
+            corpus={"backend": "http", "server": address.netloc.rsplit("@", 1)[-1]},
+            searched_at=searched_at,
+            options={key: value for key, value in params.items() if key != "q"},
         )
 
     def find_by_title(self, title: str, limit: int = 10) -> List[Work]:

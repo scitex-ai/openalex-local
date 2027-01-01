@@ -368,3 +368,47 @@ def test_search_reads_publication_date_from_an_older_corpus(built):
     result = fts.search("neural")
     # Assert
     assert result.newest_publication_date == "2021-01-01"
+
+
+def test_search_writes_trace_with_database_query_and_ids(built):
+    # Arrange
+    import json
+    from datetime import datetime
+    expected_corpus = {"backend": "sqlite", "path": str(built.resolve())}
+
+    # Act
+    page = fts.search("neural", limit=1)
+    trace = Path(page.trace_path)
+    record = json.loads(trace.read_text())
+    # Assert
+    assert (
+        record["database"],
+        record["database_version"],
+        record["corpus"],
+        record["query"],
+        record["options"]["limit"],
+        record["paper_ids"],
+        datetime.fromisoformat(record["searched_at"]).utcoffset().total_seconds(),
+        trace.stat().st_mode & 0o777,
+    ) == (
+        "OpenAlex",
+        "2026-10-14",
+        expected_corpus,
+        "neural",
+        1,
+        ["W1"],
+        0,
+        0o600,
+    )
+
+
+def test_search_trace_is_a_clew_run_output(built, pg_dsn):
+    # Arrange
+    clew = pytest.importorskip("scitex_clew")
+    # Act
+    with clew.project_store(pg_dsn, project_scope=str(built.parent)):
+        with clew.session() as run:
+            result = fts.search("neural")
+        chain = clew.chain(result.trace_path)
+    # Assert
+    assert [entry.session_id for entry in chain.runs] == [run.session_id]
