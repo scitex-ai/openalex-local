@@ -173,6 +173,9 @@ class RemoteClient:
             total=data.get("total", len(works)),
             query=query,
             elapsed_ms=data.get("elapsed_ms", 0.0),
+            database_version=data.get("database_version"),
+            last_sync_date=data.get("last_sync_date"),
+            newest_publication_date=data.get("newest_publication_date"),
         )
 
     def find_by_title(self, title: str, limit: int = 10) -> List[Work]:

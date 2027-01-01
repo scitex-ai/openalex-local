@@ -111,6 +111,7 @@ def search(
         "returned": len(works_data),
         "elapsed_ms": round(results.elapsed_ms, 2),
         "works": works_data,
+        **results.corpus_metadata(),
     }
 
     if saved_path:

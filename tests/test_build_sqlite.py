@@ -334,3 +334,37 @@ class TestPromoteAndRollback:
 
 
 # EOF
+
+
+def test_search_reports_corpus_freshness_even_without_matches(built):
+    # Arrange
+    expected = {
+        "database_version": "2026-10-14",
+        "last_sync_date": "2026-10-14",
+        "newest_publication_date": "2021-01-01",
+    }
+    # Act
+    result = fts.search("nohit")
+    # Assert
+    assert (result.total, result.corpus_metadata()) == (0, expected)
+
+
+def test_search_year_filter_does_not_change_corpus_freshness(built):
+    # Arrange
+    expected = "2021-01-01"
+    # Act
+    result = fts.search("neural", year_to=2019)
+    # Assert
+    assert result.newest_publication_date == expected
+
+
+def test_search_reads_publication_date_from_an_older_corpus(built):
+    # Arrange
+    from openalex_local._core.db import Database
+
+    with Database(readonly=False) as db:
+        db.execute("DELETE FROM _metadata WHERE key = %s", ("newest_publication_date",))
+    # Act
+    result = fts.search("neural")
+    # Assert
+    assert result.newest_publication_date == "2021-01-01"

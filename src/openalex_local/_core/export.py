@@ -8,7 +8,7 @@ Supports multiple output formats:
 
 import json as _json
 from pathlib import Path as _Path
-from typing import TYPE_CHECKING, List, Optional, Union
+from typing import TYPE_CHECKING, Dict, List, Optional, Union
 
 if TYPE_CHECKING:
     from .models import SearchResult, Work
@@ -130,6 +130,8 @@ def export_json(
     total: Optional[int] = None,
     elapsed_ms: Optional[float] = None,
     indent: int = 2,
+    *,
+    corpus: Optional[Dict[str, Optional[str]]] = None,
 ) -> str:
     """Export works to JSON format.
 
@@ -154,6 +156,8 @@ def export_json(
     if elapsed_ms is not None:
         data["elapsed_ms"] = elapsed_ms
 
+    if corpus is not None:
+        data.update(corpus)
     return _json.dumps(data, indent=indent, ensure_ascii=False)
 
 
@@ -241,6 +245,7 @@ def save(
             query=query,
             total=total,
             elapsed_ms=elapsed_ms,
+            corpus=data.corpus_metadata() if isinstance(data, SearchResult) else None,
         )
     elif format == "bibtex":
         content = export_bibtex(works)

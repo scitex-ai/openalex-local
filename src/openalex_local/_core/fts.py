@@ -25,6 +25,7 @@ from typing import List, Optional
 
 from .db import Database, get_db
 from .models import SearchResult, Work
+from .status_report import search_corpus_metadata
 from .title_key import title_hash, title_key
 from .titles import has_title_hashes
 
@@ -123,11 +124,16 @@ def search(
         data = db._row_to_dict(row)
         works.append(Work.from_db_row(data))
 
+    metadata = db.meta()
+    if "newest_publication_date" not in metadata:
+        metadata["newest_publication_date"] = db.legacy_newest_publication_date or ""
+
     return SearchResult(
         works=works,
         total=total,
         query=query,
         elapsed_ms=elapsed_ms,
+        **search_corpus_metadata(metadata),
     )
 
 
@@ -195,5 +201,6 @@ def _search_with_db(
 def _count_with_db(db: Database, query: str, **years) -> int:
     """Count with explicit database connection (for thread-safe async)."""
     return count(query, db=db, **years)
+
 
 # EOF

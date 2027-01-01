@@ -62,6 +62,7 @@ CREATE TABLE IF NOT EXISTS works (
 WORKS_INDEXES_DDL = """
 CREATE INDEX IF NOT EXISTS idx_works_doi ON works(doi);
 CREATE INDEX IF NOT EXISTS idx_works_year ON works(year);
+CREATE INDEX IF NOT EXISTS idx_works_publication_date ON works(publication_date);
 CREATE INDEX IF NOT EXISTS idx_works_source ON works(source);
 CREATE INDEX IF NOT EXISTS idx_works_type ON works(type);
 CREATE INDEX IF NOT EXISTS idx_works_language ON works(language);

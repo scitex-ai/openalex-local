@@ -227,6 +227,7 @@ def search_cmd(
             "total": results.total,
             "elapsed_ms": results.elapsed_ms,
             "works": [w.to_dict() for w in results.works],
+            **results.corpus_metadata(),
         }
         click.echo(json.dumps(output, indent=2))
         return
@@ -235,6 +236,10 @@ def search_cmd(
         f"Found {results.total:,} matches in {results.elapsed_ms:.1f}ms\n",
         fg="green",
     )
+
+    click.echo(f"Database version: {results.database_version or 'unknown'}")
+    click.echo(f"Last sync: {results.last_sync_date or 'unknown'}")
+    click.echo(f"Newest publication: {results.newest_publication_date or 'unknown'}\n")
 
     for i, work in enumerate(results.works, 1):
         click.secho(f"{i}. {work.title} ({work.year})", fg="cyan", bold=True)

@@ -30,6 +30,7 @@ from .._core.config import Config
 from .._core.target import CorpusTarget
 from .._core.title_key import TITLE_HASH_VERSION
 from .parse import parse_work
+from .._core.state import LATEST_PUBLICATION_SQL
 from .snapshot import (
     S3_WORKS_URL,
     iter_deleted_ids,
@@ -218,6 +219,9 @@ def build_release(
             **counts,
             "records_read": writer.records_written(),
             "bad_lines": len(bad_lines),
+            "newest_publication_date": (
+                writer.conn.execute(LATEST_PUBLICATION_SQL).fetchone()["newest"] or ""
+            ),
             "title_hash_version": TITLE_HASH_VERSION,
             "build_completed": _now(),
         }

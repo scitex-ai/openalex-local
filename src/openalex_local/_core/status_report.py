@@ -22,6 +22,16 @@ def _as_int(value: str | None) -> int | None:
         return None
 
 
+def search_corpus_metadata(meta: dict[str, str]) -> dict[str, str | None]:
+    """Freshness recorded by the corpus, including when a search has no hits."""
+    version = meta.get("release") or meta.get("snapshot_release")
+    return {
+        "database_version": version,
+        "last_sync_date": meta.get("last_sync_date") or version,
+        "newest_publication_date": meta.get("newest_publication_date") or None,
+    }
+
+
 def corpus_info(db) -> dict[str, Any]:
     """Freshness and size of the corpus ``db`` is connected to."""
     meta = db.meta()
@@ -31,6 +41,7 @@ def corpus_info(db) -> dict[str, Any]:
         "database": db.target.display(),
         "release": release,
         "last_sync_date": meta.get("last_sync_date") or release,
+        "newest_publication_date": meta.get("newest_publication_date") or None,
         "build_completed": meta.get("build_completed"),
         "total_works": _as_int(meta.get("total_works")),
         "fts_indexed": _as_int(meta.get("fts_total_indexed")),

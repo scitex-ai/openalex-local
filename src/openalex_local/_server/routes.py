@@ -50,6 +50,9 @@ class SearchResponse(BaseModel):
     total: int
     returned: int
     elapsed_ms: float
+    database_version: Optional[str] = None
+    last_sync_date: Optional[str] = None
+    newest_publication_date: Optional[str] = None
     #: The year bounds, sent back so that a client can tell they were used.
     year_from: Optional[int] = None
     year_to: Optional[int] = None
@@ -139,6 +142,7 @@ def search_works(
         year_from=year_from,
         year_to=year_to,
         results=[_work_to_response(w) for w in results.works],
+        **results.corpus_metadata(),
     )
 
 
