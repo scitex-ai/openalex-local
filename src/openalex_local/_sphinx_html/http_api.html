@@ -6,16 +6,17 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HTTP API Reference &mdash; OpenAlex Local v0.9.0</title>
+  <title>HTTP API Reference &mdash; OpenAlex Local v0.10.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
       <link rel="stylesheet" type="text/css" href="_static/sphinx_autodoc_typehints.css?v=057ac668" />
+      <link rel="stylesheet" type="text/css" href="_static/mobile-menu.css?v=21b562f1" />
 
 
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=39bb1c6d"></script>
+      <script src="_static/documentation_options.js?v=66f6ad91"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -61,6 +62,9 @@
 <li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quickstart</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="quickstart.html#python-api">Python API</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="quickstart.html#basic-search">Basic Search</a></li>
+<li class="toctree-l3"><a class="reference internal" href="quickstart.html#corpus-dates">Corpus dates</a></li>
+<li class="toctree-l3"><a class="reference internal" href="quickstart.html#search-several-expressions">Search several expressions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="quickstart.html#trace-a-search">Trace a search</a></li>
 <li class="toctree-l3"><a class="reference internal" href="quickstart.html#get-by-id-or-doi">Get by ID or DOI</a></li>
 <li class="toctree-l3"><a class="reference internal" href="quickstart.html#work-attributes">Work Attributes</a></li>
 <li class="toctree-l3"><a class="reference internal" href="quickstart.html#configuration">Configuration</a></li>
@@ -111,6 +115,8 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="api/openalex_local.html">openalex_local API</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="api/openalex_local.html#openalex_local.search"><code class="docutils literal notranslate"><span class="pre">search()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/openalex_local.html#openalex_local.search_many"><code class="docutils literal notranslate"><span class="pre">search_many()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/openalex_local.html#openalex_local.fetch_sample"><code class="docutils literal notranslate"><span class="pre">fetch_sample()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/openalex_local.html#openalex_local.count"><code class="docutils literal notranslate"><span class="pre">count()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/openalex_local.html#openalex_local.find_by_title"><code class="docutils literal notranslate"><span class="pre">find_by_title()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/openalex_local.html#openalex_local.get"><code class="docutils literal notranslate"><span class="pre">get()</span></code></a></li>
@@ -162,6 +168,12 @@
 <li class="toctree-l3"><a class="reference internal" href="api/openalex_local.html#openalex_local.SearchResult.total"><code class="docutils literal notranslate"><span class="pre">SearchResult.total</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/openalex_local.html#openalex_local.SearchResult.query"><code class="docutils literal notranslate"><span class="pre">SearchResult.query</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/openalex_local.html#openalex_local.SearchResult.elapsed_ms"><code class="docutils literal notranslate"><span class="pre">SearchResult.elapsed_ms</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/openalex_local.html#openalex_local.SearchResult.database_version"><code class="docutils literal notranslate"><span class="pre">SearchResult.database_version</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/openalex_local.html#openalex_local.SearchResult.last_sync_date"><code class="docutils literal notranslate"><span class="pre">SearchResult.last_sync_date</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/openalex_local.html#openalex_local.SearchResult.newest_publication_date"><code class="docutils literal notranslate"><span class="pre">SearchResult.newest_publication_date</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/openalex_local.html#openalex_local.SearchResult.trace_path"><code class="docutils literal notranslate"><span class="pre">SearchResult.trace_path</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/openalex_local.html#openalex_local.SearchResult.queries"><code class="docutils literal notranslate"><span class="pre">SearchResult.queries</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="api/openalex_local.html#openalex_local.SearchResult.corpus_metadata"><code class="docutils literal notranslate"><span class="pre">SearchResult.corpus_metadata()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/openalex_local.html#openalex_local.SearchResult.save"><code class="docutils literal notranslate"><span class="pre">SearchResult.save()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="api/openalex_local.html#openalex_local.SearchResult.__init__"><code class="docutils literal notranslate"><span class="pre">SearchResult.__init__()</span></code></a></li>
 </ul>
@@ -176,8 +188,15 @@
     </nav>
 
     <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
-          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
-          <a href="index.html">OpenAlex Local</a>
+  <button class="mobile-menu-toggle" type="button" data-toggle="wy-nav-top"
+          aria-label="Toggle navigation menu">
+    <svg aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24">
+      <path d="M3 6h18M3 12h18M3 18h18" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" />
+    </svg>
+  </button>
+  <a href="index.html">OpenAlex Local</a>
+
       </nav>
 
       <div class="wy-nav-content">
@@ -198,6 +217,9 @@
   <section id="http-api-reference">
 <h1>HTTP API Reference<a class="headerlink" href="#http-api-reference" title="Link to this heading"></a></h1>
 <p>The HTTP relay server provides RESTful access to the OpenAlex database for remote clients.</p>
+<p>Search recording takes place only on the client, when requested. Pass
+<code class="docutils literal notranslate"><span class="pre">record_path</span></code> to the Python client to save a record locally. The record
+includes the search expressions the caller requested to save.</p>
 <section id="starting-the-server">
 <h2>Starting the Server<a class="headerlink" href="#starting-the-server" title="Link to this heading"></a></h2>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>openalex-local<span class="w"> </span>relay<span class="w"> </span>--port<span class="w"> </span><span class="m">31292</span>
@@ -247,24 +269,30 @@
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>GET /works?q=&lt;query&gt;&amp;limit=&lt;n&gt;&amp;offset=&lt;n&gt;
 </pre></div>
 </div>
-<p>Full-text search across titles, abstracts, and authors.</p>
+<p>Full-text search across titles and abstracts.</p>
 <p><strong>Parameters:</strong></p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">q</span></code> (required): Search query (web-search syntax)</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">limit</span></code> (optional): Maximum results (default: 10)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">limit</span></code> (optional): Maximum results (default: 20)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">offset</span></code> (optional): Skip first N results (default: 0)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">year_from</span></code>, <code class="docutils literal notranslate"><span class="pre">year_to</span></code> (optional): Inclusive publication-year bounds</p></li>
 </ul>
 <p><strong>Example:</strong></p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>curl<span class="w"> </span><span class="s2">"http://localhost:31292/works?q=machine%20learning&amp;limit=5"</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>curl<span class="w"> </span><span class="s2">"http://localhost:31292/works?q=machine%20learning&amp;limit=1"</span>
 </pre></div>
 </div>
 <p><strong>Response:</strong></p>
 <div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
 <span class="w">  </span><span class="nt">"query"</span><span class="p">:</span><span class="w"> </span><span class="s2">"machine learning"</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">"total"</span><span class="p">:</span><span class="w"> </span><span class="mi">1523847</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">"returned"</span><span class="p">:</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"returned"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">"elapsed_ms"</span><span class="p">:</span><span class="w"> </span><span class="mf">12.3</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">"works"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">  </span><span class="nt">"database_version"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-10-14"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"last_sync_date"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-10-14"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"newest_publication_date"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-10-10"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"year_from"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"year_to"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"results"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
 <span class="w">    </span><span class="p">{</span>
 <span class="w">      </span><span class="nt">"openalex_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"W2741809807"</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">"doi"</span><span class="p">:</span><span class="w"> </span><span class="s2">"10.1038/nature12373"</span><span class="p">,</span>
@@ -278,6 +306,9 @@
 <span class="p">}</span>
 </pre></div>
 </div>
+<p>The three corpus dates describe the entire corpus and are included when a
+search returns an empty list. Unknown dates appear as <code class="docutils literal notranslate"><span class="pre">null</span></code>. The Python
+client also accepts responses from older relays that omit these fields.</p>
 </section>
 <section id="get-work-by-id">
 <h3>Get Work by ID<a class="headerlink" href="#get-work-by-id" title="Link to this heading"></a></h3>
@@ -355,16 +386,16 @@ engines use:</p>
 </section>
 <section id="python-client">
 <h2>Python Client<a class="headerlink" href="#python-client" title="Link to this heading"></a></h2>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">openalex_local</span><span class="w"> </span><span class="kn">import</span> <span class="n">configure_http</span><span class="p">,</span> <span class="n">search</span><span class="p">,</span> <span class="n">get</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">openalex_local.remote</span><span class="w"> </span><span class="kn">import</span> <span class="n">RemoteClient</span>
 
-<span class="c1"># Connect to remote server</span>
-<span class="n">configure_http</span><span class="p">(</span><span class="s2">"http://localhost:31292"</span><span class="p">)</span>
-
-<span class="c1"># Use the same API as local mode</span>
-<span class="n">results</span> <span class="o">=</span> <span class="n">search</span><span class="p">(</span><span class="s2">"neural networks"</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
-<span class="n">work</span> <span class="o">=</span> <span class="n">get</span><span class="p">(</span><span class="s2">"10.1038/nature12373"</span><span class="p">)</span>
+<span class="n">client</span> <span class="o">=</span> <span class="n">RemoteClient</span><span class="p">(</span><span class="s2">"http://localhost:31292"</span><span class="p">)</span>
+<span class="n">results</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="s2">"neural networks"</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
+<span class="n">work</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"10.1038/nature12373"</span><span class="p">)</span>
 </pre></div>
 </div>
+<p>To merge queries over HTTP, set <code class="docutils literal notranslate"><span class="pre">OPENALEX_LOCAL_MODE=http</span></code> and
+<code class="docutils literal notranslate"><span class="pre">OPENALEX_LOCAL_API_URL</span></code>, then call the package’s <code class="docutils literal notranslate"><span class="pre">search_many()</span></code>.
+The client requests each expression and merges the returned results.</p>
 </section>
 <section id="environment-variables">
 <h2>Environment Variables<a class="headerlink" href="#environment-variables" title="Link to this heading"></a></h2>

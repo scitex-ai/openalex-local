@@ -5,16 +5,17 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>openalex_local._core.api &mdash; OpenAlex Local v0.9.0</title>
+  <title>openalex_local._core.api &mdash; OpenAlex Local v0.10.0</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
       <link rel="stylesheet" type="text/css" href="../../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/mobile-menu.css?v=21b562f1" />
 
 
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=39bb1c6d"></script>
+      <script src="../../../_static/documentation_options.js?v=66f6ad91"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,6 +59,9 @@
 <li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Quickstart</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="../../../quickstart.html#python-api">Python API</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../../quickstart.html#basic-search">Basic Search</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../quickstart.html#corpus-dates">Corpus dates</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../quickstart.html#search-several-expressions">Search several expressions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../quickstart.html#trace-a-search">Trace a search</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../quickstart.html#get-by-id-or-doi">Get by ID or DOI</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../quickstart.html#work-attributes">Work Attributes</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../quickstart.html#configuration">Configuration</a></li>
@@ -108,6 +112,8 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../api/openalex_local.html">openalex_local API</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.search"><code class="docutils literal notranslate"><span class="pre">search()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.search_many"><code class="docutils literal notranslate"><span class="pre">search_many()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.fetch_sample"><code class="docutils literal notranslate"><span class="pre">fetch_sample()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.count"><code class="docutils literal notranslate"><span class="pre">count()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.find_by_title"><code class="docutils literal notranslate"><span class="pre">find_by_title()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.get"><code class="docutils literal notranslate"><span class="pre">get()</span></code></a></li>
@@ -159,6 +165,12 @@
 <li class="toctree-l3"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.SearchResult.total"><code class="docutils literal notranslate"><span class="pre">SearchResult.total</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.SearchResult.query"><code class="docutils literal notranslate"><span class="pre">SearchResult.query</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.SearchResult.elapsed_ms"><code class="docutils literal notranslate"><span class="pre">SearchResult.elapsed_ms</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.SearchResult.database_version"><code class="docutils literal notranslate"><span class="pre">SearchResult.database_version</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.SearchResult.last_sync_date"><code class="docutils literal notranslate"><span class="pre">SearchResult.last_sync_date</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.SearchResult.newest_publication_date"><code class="docutils literal notranslate"><span class="pre">SearchResult.newest_publication_date</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.SearchResult.trace_path"><code class="docutils literal notranslate"><span class="pre">SearchResult.trace_path</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.SearchResult.queries"><code class="docutils literal notranslate"><span class="pre">SearchResult.queries</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.SearchResult.corpus_metadata"><code class="docutils literal notranslate"><span class="pre">SearchResult.corpus_metadata()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.SearchResult.save"><code class="docutils literal notranslate"><span class="pre">SearchResult.save()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/openalex_local.html#openalex_local.SearchResult.__init__"><code class="docutils literal notranslate"><span class="pre">SearchResult.__init__()</span></code></a></li>
 </ul>
@@ -173,8 +185,15 @@
     </nav>
 
     <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
-          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
-          <a href="../../../index.html">OpenAlex Local</a>
+  <button class="mobile-menu-toggle" type="button" data-toggle="wy-nav-top"
+          aria-label="Toggle navigation menu">
+    <svg aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24">
+      <path d="M3 6h18M3 12h18M3 18h18" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" />
+    </svg>
+  </button>
+  <a href="../../../index.html">OpenAlex Local</a>
+
       </nav>
 
       <div class="wy-nav-content">
@@ -208,17 +227,21 @@
 <span class="sd">(sqlite by default; postgresql needs an explicit DSN).</span>
 <span class="sd">"""</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">time</span><span class="w"> </span><span class="kn">import</span> <span class="n">perf_counter</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">List</span><span class="p">,</span> <span class="n">Optional</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">fts</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">Config</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.db</span><span class="w"> </span><span class="kn">import</span> <span class="n">close_db</span><span class="p">,</span> <span class="n">get_db</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">SearchResult</span><span class="p">,</span> <span class="n">Work</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.search_trace</span><span class="w"> </span><span class="kn">import</span> <span class="n">RecordPath</span><span class="p">,</span> <span class="n">record_search</span><span class="p">,</span> <span class="n">search_time</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">titles</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="c1"># Core functions</span>
     <span class="s2">"search"</span><span class="p">,</span>
+    <span class="s2">"search_many"</span><span class="p">,</span>
     <span class="s2">"count"</span><span class="p">,</span>
     <span class="s2">"find_by_title"</span><span class="p">,</span>
     <span class="s2">"get"</span><span class="p">,</span>
@@ -252,6 +275,8 @@
     <span class="n">offset</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
     <span class="n">year_from</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">year_to</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">record_path</span><span class="p">:</span> <span class="n">RecordPath</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SearchResult</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Full-text search across works.</span>
@@ -265,6 +290,7 @@
 <span class="sd">        offset: Skip first N results (for pagination)</span>
 <span class="sd">        year_from: Only works published in this year or later</span>
 <span class="sd">        year_to: Only works published in this year or earlier</span>
+<span class="sd">        record_path: Optional path for a new JSON record containing the query</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        SearchResult with matching works</span>
@@ -277,8 +303,74 @@
     <span class="n">years</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"year_from"</span><span class="p">:</span> <span class="n">year_from</span><span class="p">,</span> <span class="s2">"year_to"</span><span class="p">:</span> <span class="n">year_to</span><span class="p">}</span>
     <span class="k">if</span> <span class="n">Config</span><span class="o">.</span><span class="n">get_mode</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"http"</span><span class="p">:</span>
         <span class="n">client</span> <span class="o">=</span> <span class="n">_get_http_client</span><span class="p">()</span>
-        <span class="k">return</span> <span class="n">client</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">query</span><span class="o">=</span><span class="n">query</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">,</span> <span class="n">offset</span><span class="o">=</span><span class="n">offset</span><span class="p">,</span> <span class="o">**</span><span class="n">years</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">fts</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">limit</span><span class="p">,</span> <span class="n">offset</span><span class="p">,</span> <span class="o">**</span><span class="n">years</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="n">client</span><span class="o">.</span><span class="n">search</span><span class="p">(</span>
+            <span class="n">query</span><span class="o">=</span><span class="n">query</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">,</span> <span class="n">offset</span><span class="o">=</span><span class="n">offset</span><span class="p">,</span> <span class="n">record_path</span><span class="o">=</span><span class="n">record_path</span><span class="p">,</span> <span class="o">**</span><span class="n">years</span>
+        <span class="p">)</span>
+    <span class="n">searched_at</span> <span class="o">=</span> <span class="n">search_time</span><span class="p">()</span> <span class="k">if</span> <span class="n">record_path</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">fts</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">limit</span><span class="p">,</span> <span class="n">offset</span><span class="p">,</span> <span class="o">**</span><span class="n">years</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">record_path</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">searched_at</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">record_search</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">record_path</span><span class="p">,</span> <span class="n">searched_at</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">result</span></div>
+
+
+
+<div class="viewcode-block" id="search_many">
+<a class="viewcode-back" href="../../../api/openalex_local.html#openalex_local.search_many">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">search_many</span><span class="p">(</span>
+    <span class="n">queries</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+    <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">20</span><span class="p">,</span>
+    <span class="n">offset</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">year_from</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">year_to</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">record_path</span><span class="p">:</span> <span class="n">RecordPath</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SearchResult</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Search each expression and merge the returned pages by OpenAlex ID.</span>
+
+<span class="sd">    Limit and offset apply to each expression. Earlier expressions take</span>
+<span class="sd">    priority and each page keeps its ordinary search order. The returned</span>
+<span class="sd">    total counts the distinct works in these pages. Pass record_path to</span>
+<span class="sd">    write one JSON record containing the expressions and merged IDs.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">queries</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">queries</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span>
+        <span class="nb">isinstance</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">query</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">query</span> <span class="ow">in</span> <span class="n">queries</span>
+    <span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"queries must be a nonempty sequence of search expressions"</span><span class="p">)</span>
+
+    <span class="n">options</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"limit"</span><span class="p">:</span> <span class="n">limit</span><span class="p">,</span>
+        <span class="s2">"offset"</span><span class="p">:</span> <span class="n">offset</span><span class="p">,</span>
+        <span class="s2">"year_from"</span><span class="p">:</span> <span class="n">year_from</span><span class="p">,</span>
+        <span class="s2">"year_to"</span><span class="p">:</span> <span class="n">year_to</span><span class="p">,</span>
+    <span class="p">}</span>
+    <span class="n">searched_at</span> <span class="o">=</span> <span class="n">search_time</span><span class="p">()</span> <span class="k">if</span> <span class="n">record_path</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="n">start</span> <span class="o">=</span> <span class="n">perf_counter</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">Config</span><span class="o">.</span><span class="n">get_mode</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"http"</span><span class="p">:</span>
+        <span class="n">client</span> <span class="o">=</span> <span class="n">_get_http_client</span><span class="p">()</span>
+        <span class="n">pages</span> <span class="o">=</span> <span class="p">[</span><span class="n">client</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">)</span> <span class="k">for</span> <span class="n">query</span> <span class="ow">in</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">queries</span><span class="p">)]</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">db</span> <span class="o">=</span> <span class="n">get_db</span><span class="p">()</span>
+        <span class="n">pages</span> <span class="o">=</span> <span class="p">[</span><span class="n">fts</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">db</span><span class="o">=</span><span class="n">db</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">)</span> <span class="k">for</span> <span class="n">query</span> <span class="ow">in</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">queries</span><span class="p">)]</span>
+
+    <span class="n">metadata</span> <span class="o">=</span> <span class="n">pages</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">corpus_metadata</span><span class="p">()</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">page</span><span class="o">.</span><span class="n">corpus_metadata</span><span class="p">()</span> <span class="o">!=</span> <span class="n">metadata</span> <span class="k">for</span> <span class="n">page</span> <span class="ow">in</span> <span class="n">pages</span><span class="p">[</span><span class="mi">1</span><span class="p">:]):</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"The corpus changed during the search. Retry the same queries."</span><span class="p">)</span>
+
+    <span class="n">by_id</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Work</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">page</span> <span class="ow">in</span> <span class="n">pages</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">work</span> <span class="ow">in</span> <span class="n">page</span><span class="p">:</span>
+            <span class="n">by_id</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">work</span><span class="o">.</span><span class="n">openalex_id</span><span class="p">,</span> <span class="n">work</span><span class="p">)</span>
+    <span class="n">merged</span> <span class="o">=</span> <span class="n">SearchResult</span><span class="p">(</span>
+        <span class="n">works</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">by_id</span><span class="o">.</span><span class="n">values</span><span class="p">()),</span>
+        <span class="n">total</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">by_id</span><span class="p">),</span>
+        <span class="n">query</span><span class="o">=</span><span class="s2">" | "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">queries</span><span class="p">),</span>
+        <span class="n">elapsed_ms</span><span class="o">=</span><span class="p">(</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span><span class="p">)</span> <span class="o">*</span> <span class="mi">1000</span><span class="p">,</span>
+        <span class="n">queries</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">queries</span><span class="p">),</span>
+        <span class="o">**</span><span class="n">metadata</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">record_path</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">searched_at</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">record_search</span><span class="p">(</span><span class="n">merged</span><span class="p">,</span> <span class="n">record_path</span><span class="p">,</span> <span class="n">searched_at</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">merged</span></div>
 
 
 

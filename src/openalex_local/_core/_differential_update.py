@@ -40,7 +40,7 @@ from .._build.schema_postgres import (
     search_vector_expression,
 )
 from .db import Database
-from .state import get_metadata, set_metadata
+from .state import LATEST_PUBLICATION_SQL, get_metadata
 
 # OpenAlex restructured the snapshot in 2026: works moved from
 # s3://openalex/data/works/ to s3://openalex/data/jsonl/works/ (updated_date=
@@ -63,14 +63,22 @@ def record_completed_update(dsn: str, sync_date: str, records: int) -> None:
 
     The metadata lives inside each corpus, so it is addressed by the same
     ``dsn`` as the rows: a ``--dsn`` override must not read or move the sync
-    date of the configured corpus. The sync date is written last.
+    date of the configured corpus. Publish the checkpoint and freshness together.
     """
-    with Database(target=postgres_target(dsn), readonly=False) as db:
-        set_metadata(
-            "last_update_completed", time.strftime("%Y-%m-%d %H:%M:%S"), db=db
+    with (
+        Database(target=postgres_target(dsn), readonly=False) as db,
+        db.conn.transaction(),
+    ):
+        newest = db.fetchone(LATEST_PUBLICATION_SQL)["newest"]
+        db.backend.write_meta(
+            db.conn,
+            {
+                "last_update_completed": time.strftime("%Y-%m-%d %H:%M:%S"),
+                "last_update_records": records,
+                "last_sync_date": sync_date,
+                "newest_publication_date": newest or "",
+            },
         )
-        set_metadata("last_update_records", str(records), db=db)
-        set_metadata("last_sync_date", sync_date, db=db)
 
 
 def list_s3_updated_dates(since: Optional[str] = None) -> List[str]:

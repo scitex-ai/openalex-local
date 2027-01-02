@@ -59,6 +59,7 @@ def _print_recursive_help(ctx, param, value):
 @click.group(cls=AliasedGroup, context_settings={"help_option_names": ["-h", "--help"]})
 @click.help_option("-h", "--help")
 @click.version_option(__version__, "-V", "--version")
+@click.option("--db", type=click.Path(dir_okay=False, exists=True), help="Search a local SQLite file.")
 @click.option("--http", is_flag=True, help="Use HTTP API instead of direct database")
 @click.option("--api-url", help="API URL for http mode (default: auto-detect)")
 @click.option(
@@ -76,7 +77,7 @@ def _print_recursive_help(ctx, param, value):
     help="Show help for all commands recursively.",
 )
 @click.pass_context
-def cli(ctx, http, api_url, as_json):
+def cli(ctx, db, http, api_url, as_json):
     """
     Local OpenAlex database with 284M+ works and full-text search.
 
@@ -102,7 +103,13 @@ def cli(ctx, http, api_url, as_json):
     ctx.ensure_object(dict)
     ctx.obj["as_json"] = as_json
 
-    if http or api_url:
+    if db and (http or api_url):
+        raise click.UsageError("--db cannot be combined with --http or --api-url.")
+    if db:
+        from .. import configure
+
+        configure(db)
+    elif http or api_url:
         from .._core.api import configure_http
 
         configure_http(api_url or "http://localhost:31292")
@@ -110,6 +117,9 @@ def cli(ctx, http, api_url, as_json):
 
 @cli.command("search")
 @click.argument("query")
+@click.option(
+    "--also", multiple=True, help="Merge another search expression by OpenAlex ID"
+)
 @click.option("-n", "--number", default=10, help="Number of results")
 @click.option("-o", "--offset", default=0, help="Skip first N results")
 @click.option("--year-from", type=int, help="Only works from this year or later")
@@ -121,6 +131,12 @@ def cli(ctx, http, api_url, as_json):
     "-if", "--impact-factor", "with_if", is_flag=True, help="Show journal impact factor"
 )
 @click.option("--json", "as_json", is_flag=True, help="Output as JSON")
+@click.option(
+    "--record",
+    "record_path",
+    type=click.Path(dir_okay=False),
+    help="Write a new search record with the queries and returned IDs",
+)
 @click.option("--save", "save_path", type=click.Path(), help="Save results to file")
 @click.option(
     "--format",
@@ -131,6 +147,7 @@ def cli(ctx, http, api_url, as_json):
 )
 def search_cmd(
     query,
+    also,
     number,
     offset,
     year_from,
@@ -140,6 +157,7 @@ def search_cmd(
     concepts,
     with_if,
     as_json,
+    record_path,
     save_path,
     save_format,
 ):
@@ -152,12 +170,19 @@ def search_cmd(
       $ openalex-local search "CRISPR" --year-from 2020 --year-to 2024
       $ openalex-local search "deep learning" --abstracts --authors
     """
-    from .. import search
+    from .. import search, search_many
     from .._core.db import get_db
 
     try:
-        results = search(
-            query, limit=number, offset=offset, year_from=year_from, year_to=year_to
+        run_search = search_many if also else search
+        expressions = [query, *also] if also else query
+        results = run_search(
+            expressions,
+            limit=number,
+            offset=offset,
+            year_from=year_from,
+            year_to=year_to,
+            record_path=record_path,
         )
     except FileNotFoundError as e:
         click.secho(f"Error: {e}", fg="red", err=True)
@@ -227,7 +252,10 @@ def search_cmd(
             "total": results.total,
             "elapsed_ms": results.elapsed_ms,
             "works": [w.to_dict() for w in results.works],
+            **results.corpus_metadata(),
         }
+        if results.queries is not None:
+            output["queries"] = results.queries
         click.echo(json.dumps(output, indent=2))
         return
 
@@ -235,6 +263,10 @@ def search_cmd(
         f"Found {results.total:,} matches in {results.elapsed_ms:.1f}ms\n",
         fg="green",
     )
+
+    click.echo(f"Database version: {results.database_version or 'unknown'}")
+    click.echo(f"Last sync: {results.last_sync_date or 'unknown'}")
+    click.echo(f"Newest publication: {results.newest_publication_date or 'unknown'}\n")
 
     for i, work in enumerate(results.works, 1):
         click.secho(f"{i}. {work.title} ({work.year})", fg="cyan", bold=True)
@@ -374,6 +406,12 @@ def relay(host: str, port: int, force: bool):
     click.echo(f"Search endpoint: http://{host}:{port}/works?q=<query>")
     click.echo(f"Docs: http://{host}:{port}/docs")
     run_server(host=host, port=port)
+
+
+# fetch-sample command
+from .fetch_sample import fetch_sample_cmd
+
+cli.add_command(fetch_sample_cmd)
 
 
 # export-if command (extracted to separate module for line limit)

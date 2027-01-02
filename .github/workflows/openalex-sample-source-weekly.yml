@@ -1,0 +1,22 @@
+name: OpenAlex sample source
+
+on:
+  schedule:
+    - cron: "23 16 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-sample:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install .
+      - name: Check the fixed DOIs through the public OpenAlex API
+        run: openalex-local fetch-sample --to "$RUNNER_TEMP/openalex-sample" --yes
